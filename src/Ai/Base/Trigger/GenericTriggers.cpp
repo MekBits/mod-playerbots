@@ -8,6 +8,7 @@
 #include "Corpse.h"
 #include "CreatureAI.h"
 #include "GenericBuffUtils.h"
+#include "IdlePacks.h"
 #include "ItemVisitors.h"
 #include "LastSpellCastValue.h"
 #include "ObjectGuid.h"
@@ -495,6 +496,10 @@ bool TankAssistTrigger::IsActive()
     Unit* tankTarget = AI_VALUE(Unit*, "tank target");
     if (!tankTarget || currentTarget == tankTarget)
         return false;
+
+    // A target that an idle pack blocks is dropped for one that is free, aggro or not.
+    if (IdlePacks::IsBlocked(botAI, currentTarget) && !IdlePacks::IsBlocked(botAI, tankTarget))
+        return true;
 
     return AI_VALUE2(bool, "has aggro", "current target");
 }

@@ -5,6 +5,7 @@
  */
 
 #include "DpsTargetValue.h"
+#include "IdlePacks.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "Strategy.h"
@@ -272,7 +273,12 @@ protected:
 
 Unit* DpsTargetValue::Calculate()
 {
-    GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
+    return IdlePacks::FirstFree(botAI, GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget),
+                                [this](GuidSet const& exclusions) { return Choose(exclusions); });
+}
+
+Unit* DpsTargetValue::Choose(GuidSet const& exclusions)
+{
     Unit* rti = RtiTargetValue::Calculate();
     if (rti && exclusions.find(rti->GetGUID()) == exclusions.end())
         return rti;
@@ -322,7 +328,12 @@ protected:
 
 Unit* DpsAoeTargetValue::Calculate()
 {
-    GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
+    return IdlePacks::FirstFree(botAI, GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget),
+                                [this](GuidSet const& exclusions) { return Choose(exclusions); });
+}
+
+Unit* DpsAoeTargetValue::Choose(GuidSet const& exclusions)
+{
     Unit* rti = RtiTargetValue::Calculate();
     if (rti && exclusions.find(rti->GetGUID()) == exclusions.end())
         return rti;

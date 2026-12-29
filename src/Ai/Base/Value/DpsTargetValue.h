@@ -20,6 +20,9 @@ public:
     }
 
     Unit* Calculate() override;
+
+private:
+    Unit* Choose(GuidSet const& exclusions);
 };
 
 class DpsAoeTargetValue : public RtiTargetValue
@@ -31,6 +34,9 @@ public:
     }
 
     Unit* Calculate() override;
+
+private:
+    Unit* Choose(GuidSet const& exclusions);
 };
 
 #endif

@@ -8,6 +8,7 @@
 #include "AiObjectContext.h"
 #include "AttackersValue.h"
 #include "Group.h"
+#include "IdlePacks.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "Strategy.h"
@@ -107,7 +108,12 @@ public:
 
 Unit* TankTargetValue::Calculate()
 {
-    GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::TankTarget);
+    return IdlePacks::FirstFree(botAI, GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::TankTarget),
+                                [this](GuidSet const& exclusions) { return Choose(exclusions); });
+}
+
+Unit* TankTargetValue::Choose(GuidSet const& exclusions)
+{
     std::string const rti = botAI->GetAiObjectContext()->GetValue<std::string>("rti")->Get();
     Unit* rtiTarget = RtiTargetValue::Calculate();
     if (rtiTarget && exclusions.find(rtiTarget->GetGUID()) == exclusions.end())

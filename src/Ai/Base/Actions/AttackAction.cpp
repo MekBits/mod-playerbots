@@ -7,6 +7,7 @@
 #include "AttackAction.h"
 #include "CreatureAI.h"
 #include "Event.h"
+#include "IdlePacks.h"
 #include "LastMovementValue.h"
 #include "LootObjectStack.h"
 #include "PlayerbotAI.h"
@@ -16,6 +17,7 @@
 #include "ServerFacade.h"
 #include "Unit.h"
 #include "WaitForAttackStrategy.h"
+#include "WaitForTankStrategy.h"
 
 bool AttackAction::Execute(Event /*event*/)
 {
@@ -189,13 +191,18 @@ bool AttackAction::Attack(Unit* target, bool /*with_pet*/ /*true*/)
         bot->GetMotionMaster()->Clear(false);
         bot->StopMoving();
     }
+    else
+    {
+        // A target switch must not leave the old approach leg running into a pack.
+        IdlePacks::StopUnsafeLeg(botAI, target);
+    }
 
     if (botAI->CanMove() && !bot->HasInArc(CAST_ANGLE_IN_FRONT, target))
         ServerFacade::instance().SetFacingTo(bot, target);
 
     botAI->ChangeEngine(BOT_STATE_COMBAT);
 
-    if (!WaitForAttackStrategy::ShouldWait(botAI))
+    if (!WaitForAttackStrategy::ShouldWait(botAI) && !WaitForTankStrategy::ShouldWait(botAI))
         bot->Attack(target, shouldMelee);
     /* prevent pet dead immediately in group */
     // if (bot->GetMap()->IsDungeon() && bot->GetGroup() && !target->IsInCombat())

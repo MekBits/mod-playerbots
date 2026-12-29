@@ -97,6 +97,9 @@
 #include "TradeValues.h"
 #include "Value.h"
 #include "WaitForAttackTimeValue.h"
+#include "TrashFightValue.h"
+#include "WaitForTankStrategy.h"
+#include "IdlePacks.h"
 #include "WsgRouteState.h"
 
 class PlayerbotAI;
@@ -328,6 +331,9 @@ public:
         creators["boss target"] = &ValueContext::boss_target;
         creators["nearest triggers"] = &ValueContext::nearest_triggers;
         creators["neglect threat"] = &ValueContext::neglect_threat;
+        creators["trash fight"] = &ValueContext::trash_fight;
+        creators["wait for tank"] = &ValueContext::wait_for_tank;
+        creators["idle packs"] = &ValueContext::idle_packs;
         creators["estimated lifetime"] = &ValueContext::expected_lifetime;
         creators["estimated group dps"] = &ValueContext::expected_group_dps;
         creators["area debuff"] = &ValueContext::area_debuff;
@@ -595,6 +601,12 @@ private:
     static UntypedValue* boss_target(PlayerbotAI* botAI) { return new BossTargetValue(botAI); }
     static UntypedValue* nearest_triggers(PlayerbotAI* botAI) { return new NearestTriggersValue(botAI); }
     static UntypedValue* neglect_threat(PlayerbotAI* botAI) { return new NeglectThreatResetValue(botAI); }
+    static UntypedValue* trash_fight(PlayerbotAI* botAI) { return new TrashFightValue(botAI); }
+    static UntypedValue* wait_for_tank(PlayerbotAI* botAI) { return new WaitForTankValue(botAI); }
+    static UntypedValue* idle_packs(PlayerbotAI* botAI)
+    {
+        return new ManualSetValue<IdlePacksState>(botAI, IdlePacksState(), "idle packs");
+    }
     static UntypedValue* expected_lifetime(PlayerbotAI* botAI) { return new EstimatedLifetimeValue(botAI); }
     static UntypedValue* expected_group_dps(PlayerbotAI* botAI) { return new EstimatedGroupDpsValue(botAI); }
     static UntypedValue* area_debuff(PlayerbotAI* botAI) { return new AreaDebuffValue(botAI); }

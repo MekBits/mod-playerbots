@@ -1994,6 +1994,16 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
             break;
     }
 
+    // Not tied to a map: every instance gets the wait, and a saved strategy list that lacks it gets it back here.
+    engines[BOT_STATE_COMBAT]->removeStrategy("wait for tank");
+    engines[BOT_STATE_NON_COMBAT]->removeStrategy("wait for tank");
+    MapEntry const* mapEntry = sMapStore.LookupEntry(mapId);
+    if (mapEntry && mapEntry->IsDungeon())
+    {
+        engines[BOT_STATE_COMBAT]->addStrategy("wait for tank");
+        engines[BOT_STATE_NON_COMBAT]->addStrategy("wait for tank");
+    }
+
     if (strategyName.empty())
     {
         SyncReactionInstanceStrategies();

@@ -10,6 +10,7 @@
 #include "Event.h"
 #include "FleeManager.h"
 #include "GameObject.h"
+#include "IdlePacks.h"
 #include "LastMovementValue.h"
 #include "LootObjectStack.h"
 #include "Map.h"
@@ -789,10 +790,14 @@ bool MovementAction::MoveTo(WorldObject* target, float distance, MovementPriorit
     return MoveTo(target->GetMapId(), dx, dy, dz, false, false, false, false, priority);
 }
 
-bool MovementAction::ReachCombatTo(Unit* target, float distance)
+bool MovementAction::ReachCombatTo(Unit* target, float distance, bool avoidIdlePacks)
 {
     if (!IsMovingAllowed(target))
         return false;
+
+    // A leg this approach started that a pack now cuts is stopped first, so that a shorter safe move is not refused.
+    if (avoidIdlePacks)
+        IdlePacks::StopUnsafeLeg(botAI, target);
 
     float tx = target->GetPositionX();
     float ty = target->GetPositionY();
@@ -842,8 +847,22 @@ bool MovementAction::ReachCombatTo(Unit* target, float distance)
 
     path.ShortenPathUntilDist(G3D::Vector3(tx, ty, tz), shortenTo);
     G3D::Vector3 endPos = path.GetPath().back();
-    return MoveTo(target->GetMapId(), endPos.x, endPos.y, endPos.z, false, false, false, false,
-                  MovementPriority::MOVEMENT_COMBAT, true);
+    Movement::PointsArray points;
+    if (avoidIdlePacks)
+    {
+        points = path.GetPath();
+        if (!IdlePacks::CutToSafe(botAI, target, points))
+            return false;
+
+        endPos = points.back();
+    }
+
+    bool const moving = MoveTo(target->GetMapId(), endPos.x, endPos.y, endPos.z, false, false, false, false,
+                               MovementPriority::MOVEMENT_COMBAT, true);
+    if (moving && avoidIdlePacks)
+        IdlePacks::NoteLeg(botAI, target, points);
+
+    return moving;
 }
 
 float MovementAction::GetFollowAngle()
