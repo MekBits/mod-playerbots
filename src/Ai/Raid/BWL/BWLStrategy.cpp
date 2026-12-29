@@ -8,6 +8,7 @@
 #include "BWLHelpers.h"
 #include "BWLMultipliers.h"
 #include "Playerbots.h"
+#include <algorithm>
 
 void RaidBwlStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
@@ -49,6 +50,11 @@ void RaidBwlStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(new TriggerNode("bwl chromaggus fire resistance", {
         NextAction("bwl chromaggus fire resistance", ACTION_RAID) }));
+    // Above the heals: a cast would keep the bot in sight.
+    triggers.push_back(new TriggerNode("bwl chromaggus breath", {
+        NextAction("bwl chromaggus hide", ACTION_EMERGENCY + 5) }));
+    triggers.push_back(new TriggerNode("bwl chromaggus breath over", {
+        NextAction("bwl chromaggus return", ACTION_RAID) }));
     triggers.push_back(new TriggerNode("bwl affliction bronze", {
         NextAction("bwl use hourglass sand", ACTION_RAID) }));
 
@@ -59,10 +65,51 @@ void RaidBwlStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(new TriggerNode("bwl nefarian corrupted totem", {
         NextAction("bwl nefarian kill corrupted totem", ACTION_RAID + 1) }));
 
-    triggers.push_back(new TriggerNode("bwl death talon wyrmguard tank", {
-        NextAction("bwl death talon wyrmguard tank move away", ACTION_RAID) }));
+    triggers.push_back(new TriggerNode("bwl death talon wyrmguard track", {
+        NextAction("bwl death talon wyrmguard track", ACTION_PASSTHROUGH + 3) }));
+    // As high as the end of the pull itself.
+    triggers.push_back(new TriggerNode("bwl death talon wyrmguard pull tagged", {
+        NextAction("pull end", ACTION_PASSTHROUGH + 7) }));
+    triggers.push_back(new TriggerNode("bwl death talon wyrmguard mark", {
+        NextAction("bwl death talon wyrmguard mark", ACTION_RAID + 1) }));
+    triggers.push_back(new TriggerNode("bwl death talon wyrmguard reset", {
+        NextAction("bwl death talon wyrmguard reset", ACTION_RAID) }));
+    triggers.push_back(new TriggerNode("bwl death talon wyrmguard hold active", {
+        NextAction("bwl death talon wyrmguard hold select", ACTION_RAID) }));
+    triggers.push_back(new TriggerNode("bwl death talon wyrmguard take", {
+        NextAction("bwl death talon wyrmguard take", ACTION_RAID + 1) }));
+    triggers.push_back(new TriggerNode("bwl death talon wyrmguard pull back", {
+        NextAction("bwl death talon wyrmguard pull back", ACTION_RAID + 3) }));
+    triggers.push_back(new TriggerNode("bwl death talon wyrmguard take position", {
+        NextAction("bwl death talon wyrmguard take position", ACTION_RAID) }));
+    triggers.push_back(new TriggerNode("bwl death talon wyrmguard bear form", {
+        NextAction("dire bear form", ACTION_RAID + 1) }));
+    triggers.push_back(new TriggerNode("bwl death talon wyrmguard defensive stance", {
+        NextAction("defensive stance", ACTION_RAID + 1) }));
+    triggers.push_back(new TriggerNode("bwl death talon wyrmguard wait follow",
+                                       {NextAction("bwl death talon wyrmguard wait follow", ACTION_RAID)}));
+    triggers.push_back(new TriggerNode("bwl death talon wyrmguard ebonroc call",
+                                       {NextAction("bwl death talon wyrmguard ebonroc call", ACTION_RAID)}));
+    triggers.push_back(new TriggerNode("bwl death talon wyrmguard tank spread", {
+        NextAction("bwl death talon wyrmguard tank spread", ACTION_RAID) }));
     triggers.push_back(new TriggerNode("bwl death talon wyrmguard ranged", {
         NextAction("bwl death talon wyrmguard ranged move away", ACTION_RAID) }));
+    InitCommandReleaseTriggers(triggers);
+}
+
+// The reaction engine takes most chat commands first and resets the shared chat trigger.
+void RaidBwlStrategy::InitReactionTriggers(std::vector<TriggerNode*>& triggers)
+{
+    InitCommandReleaseTriggers(triggers);
+}
+
+// Above the chat commands (100) and below the pull sequence: the release comes before the command it frees.
+void RaidBwlStrategy::InitCommandReleaseTriggers(std::vector<TriggerNode*>& triggers)
+{
+    for (char const* command : {"follow", "go", "summon", "flee"})
+        triggers.push_back(
+            new TriggerNode(command, {NextAction("bwl death talon wyrmguard release", ACTION_PASSTHROUGH + 1),
+                                      NextAction("bwl chromaggus release", ACTION_PASSTHROUGH + 1)}));
 }
 
 void RaidBwlStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
@@ -70,9 +117,71 @@ void RaidBwlStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
     multipliers.push_back(new RazorgoreTankMultiplier(botAI));
     multipliers.push_back(new VaelastraszTankMultiplier(botAI));
     multipliers.push_back(new VaelastraszBurningAdrenalineMultiplier(botAI));
+    multipliers.push_back(new ChromaggusBreathMultiplier(botAI));
     multipliers.push_back(new EbonrocShadowMultiplier(botAI));
     multipliers.push_back(new NefarianCorruptedHealingMultiplier(botAI));
     multipliers.push_back(new NefarianCorruptedTotemMultiplier(botAI));
+    multipliers.push_back(new DeathTalonWyrmguardDpsHoldMultiplier(botAI));
+    multipliers.push_back(new DeathTalonWyrmguardEbonrocHoldMultiplier(botAI));
+    multipliers.push_back(new DeathTalonWyrmguardTankMultiplier(botAI));
+    multipliers.push_back(new DeathTalonWyrmguardRaidWaitMultiplier(botAI));
+}
+
+void RaidBwlStrategy::AppendWyrmguardTankExclusions(GuidSet& exclusions)
+{
+    auto const owners = BlackwingLairHelpers::GetWyrmguardOwners(botAI);
+    if (owners.empty())
+        return;
+
+    // The player's attack order wins. A target that is not valid is not in "attackers".
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    GuidVector const attackers = AI_VALUE(GuidVector, "attackers");
+    Unit const* order = BlackwingLairHelpers::GetAttackOrderTarget(botAI);
+    if (order && std::find(attackers.begin(), attackers.end(), order->GetGUID()) != attackers.end())
+    {
+        exclusions.insert(attackers.begin(), attackers.end());
+        exclusions.erase(order->GetGUID());
+        return;
+    }
+
+    // A tank without its own Wyrmguard attacks the DPS kill target.
+    Player* bot = botAI->GetBot();
+    bool hasOwn = false;
+    std::vector<Unit*> wyrmguards;
+    for (auto const& [wyrmguard, owner] : owners)
+    {
+        hasOwn |= owner == bot;
+        wyrmguards.push_back(wyrmguard);
+    }
+
+    Unit const* killTarget = hasOwn ? nullptr : BlackwingLairHelpers::GetWyrmguardKillTarget(wyrmguards);
+    for (auto const& [wyrmguard, owner] : owners)
+    {
+        if (wyrmguard != killTarget && owner && owner != bot)
+            exclusions.insert(wyrmguard->GetGUID());
+    }
+
+    if (!hasOwn)
+        return;
+
+    // Krixix and other attackers must not take a tank off its own Wyrmguard.
+    for (ObjectGuid const guid : attackers)
+    {
+        if (std::none_of(wyrmguards.begin(), wyrmguards.end(),
+                         [guid](Unit const* wyrmguard) { return wyrmguard->GetGUID() == guid; }))
+            exclusions.insert(guid);
+    }
+}
+
+void RaidBwlStrategy::AppendWyrmguardDpsExclusions(GuidSet& exclusions)
+{
+    std::vector<Unit*> const wyrmguards = BlackwingLairHelpers::GetWyrmguardAttackers(botAI);
+    Unit const* killTarget = BlackwingLairHelpers::GetWyrmguardKillTarget(wyrmguards);
+    for (Unit const* wyrmguard : wyrmguards)
+    {
+        if (wyrmguard != killTarget)
+            exclusions.insert(wyrmguard->GetGUID());
+    }
 }
 
 void RaidBwlStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExclusionType type)
@@ -88,11 +197,17 @@ void RaidBwlStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExc
             if (Unit* nefarian = AI_VALUE2(Unit*, "find target", "nefarian"))
                 exclusions.insert(nefarian->GetGUID());
         }
+
+        if (type == TargetValueExclusionType::DpsTarget)
+            AppendWyrmguardDpsExclusions(exclusions);
+
         return;
     }
 
     if (type != TargetValueExclusionType::TankTarget)
         return;
+
+    AppendWyrmguardTankExclusions(exclusions);
 
     if (Unit* broodlord = AI_VALUE2(Unit*, "find target", "broodlord lashlayer"))
     {

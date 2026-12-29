@@ -9,6 +9,7 @@
 
 #include "Action.h"
 #include "AttackAction.h"
+#include "FollowActions.h"
 #include "MovementActions.h"
 
 // General
@@ -80,6 +81,29 @@ public:
 
 // Chromaggus
 
+// Walks out of Chromaggus' sight and stays there. It fails once there, so that the bot can still heal.
+class BwlChromaggusHideAction : public MovementAction
+{
+public:
+    BwlChromaggusHideAction(PlayerbotAI* botAI) : MovementAction(botAI, "bwl chromaggus hide") {}
+    bool Execute(Event event) override;
+};
+
+class BwlChromaggusReturnAction : public MovementAction
+{
+public:
+    BwlChromaggusReturnAction(PlayerbotAI* botAI) : MovementAction(botAI, "bwl chromaggus return") {}
+    bool Execute(Event event) override;
+};
+
+// A direct command frees the bot until the breath window ends. It fails on purpose, so the command still runs.
+class BwlChromaggusReleaseAction : public Action
+{
+public:
+    BwlChromaggusReleaseAction(PlayerbotAI* botAI) : Action(botAI, "bwl chromaggus release") {}
+    bool Execute(Event event) override;
+};
+
 class BwlUseHourglassSandAction : public Action
 {
 public:
@@ -98,21 +122,113 @@ public:
 
 // Trash
 
-class BwlDeathTalonWyrmguardTankMoveAwayAction : public MovementAction
+// Keeps the state of the pack fight. It fails on purpose, so it takes no tick from the bot.
+class BwlDeathTalonWyrmguardTrackAction : public Action
 {
 public:
-    BwlDeathTalonWyrmguardTankMoveAwayAction(PlayerbotAI* botAI) : MovementAction(botAI, "bwl death talon wyrmguard tank move away") {}
-    Unit* GetTarget() override;
-    bool isUseful() override;
+    BwlDeathTalonWyrmguardTrackAction(PlayerbotAI* botAI) : Action(botAI, "bwl death talon wyrmguard track") {}
+    bool Execute(Event event) override;
+};
+
+class BwlDeathTalonWyrmguardResetAction : public Action
+{
+public:
+    BwlDeathTalonWyrmguardResetAction(PlayerbotAI* botAI) : Action(botAI, "bwl death talon wyrmguard reset") {}
+    bool Execute(Event event) override;
+};
+
+class BwlDeathTalonWyrmguardMarkAction : public Action
+{
+public:
+    BwlDeathTalonWyrmguardMarkAction(PlayerbotAI* botAI) : Action(botAI, "bwl death talon wyrmguard mark") {}
+    bool Execute(Event event) override;
+};
+
+class BwlDeathTalonWyrmguardHoldSelectAction : public Action
+{
+public:
+    BwlDeathTalonWyrmguardHoldSelectAction(PlayerbotAI* botAI) : Action(botAI, "bwl death talon wyrmguard hold select") {}
+    bool Execute(Event event) override;
+};
+
+class BwlDeathTalonWyrmguardTakeAction : public AttackAction
+{
+public:
+    BwlDeathTalonWyrmguardTakeAction(PlayerbotAI* botAI) : AttackAction(botAI, "bwl death talon wyrmguard take") {}
+    bool Execute(Event event) override;
+};
+
+class BwlDeathTalonWyrmguardTankSpreadAction : public MovementAction
+{
+public:
+    BwlDeathTalonWyrmguardTankSpreadAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "bwl death talon wyrmguard tank spread") {}
+    bool Execute(Event event) override;
+};
+
+class BwlDeathTalonWyrmguardPullBackAction : public MovementAction
+{
+public:
+    BwlDeathTalonWyrmguardPullBackAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "bwl death talon wyrmguard pull back") {}
+    bool Execute(Event event) override;
+};
+
+class BwlDeathTalonWyrmguardTakePositionAction : public MovementAction
+{
+public:
+    BwlDeathTalonWyrmguardTakePositionAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "bwl death talon wyrmguard take position")
+    {
+    }
     bool Execute(Event event) override;
 };
 
 class BwlDeathTalonWyrmguardRangedMoveAwayAction : public MovementAction
 {
 public:
-    BwlDeathTalonWyrmguardRangedMoveAwayAction(PlayerbotAI* botAI) : MovementAction(botAI, "bwl death talon wyrmguard ranged move away") {}
+    BwlDeathTalonWyrmguardRangedMoveAwayAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "bwl death talon wyrmguard ranged move away")
+    {
+    }
     Unit* GetTarget() override;
     bool Execute(Event event) override;
+
+private:
+    bool MoveAwayFromWyrmguard(Unit* wyrmguard, float distance);
+};
+
+// The main tank tells the leader what the pull waits for.
+class BwlDeathTalonWyrmguardEbonrocCallAction : public Action
+{
+public:
+    BwlDeathTalonWyrmguardEbonrocCallAction(PlayerbotAI* botAI)
+        : Action(botAI, "bwl death talon wyrmguard ebonroc call")
+    {
+    }
+    bool Execute(Event event) override;
+};
+
+// A follow of the leader that stops at a line, so other modules' follow suppressions stop it too; the follow holds of
+// this module leave it out.
+class BwlDeathTalonWyrmguardWaitFollowAction : public FollowAction
+{
+public:
+    BwlDeathTalonWyrmguardWaitFollowAction(PlayerbotAI* botAI)
+        : FollowAction(botAI, "bwl death talon wyrmguard wait follow")
+    {
+    }
+    bool Execute(Event event) override;
+    bool isUseful() override;
+};
+
+// A direct command releases the bot from its station, wait point and follow hold. It fails on purpose, so the command still runs.
+class BwlDeathTalonWyrmguardReleaseAction : public Action
+{
+public:
+    BwlDeathTalonWyrmguardReleaseAction(PlayerbotAI* botAI) : Action(botAI, "bwl death talon wyrmguard release") {}
+    bool Execute(Event event) override;
+    bool isUseful() override;
 };
 
 #endif

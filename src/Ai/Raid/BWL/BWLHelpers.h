@@ -9,6 +9,8 @@
 
 #include "Player.h"
 #include "PlayerbotAI.h"
+#include <utility>
+#include <vector>
 
 namespace BlackwingLairHelpers
 {
@@ -29,10 +31,21 @@ namespace BlackwingLairHelpers
         // Chromaggus
         SPELL_BROOD_AFFLICTION_BRONZE = 23170,
         SPELL_HOURGLASS_SAND = 23645,
+        SPELL_INCINERATE = 23308,
+        SPELL_TIME_LAPSE = 23310,
+        SPELL_CORROSIVE_ACID = 23313,
+        SPELL_IGNITE_FLESH = 23315,
+        SPELL_FROST_BURN = 23187,
 
         // Nefarian
         SPELL_WILD_MAGIC = 23410,
         SPELL_CORRUPTED_HEALING = 23401,
+
+        // Death Talon Wyrmguard
+        SPELL_RED_BROOD_POWER = 22283,
+        SPELL_BLUE_BROOD_POWER = 22285,
+        SPELL_BRONZE_BROOD_POWER = 22286,
+        SPELL_GREEN_BROOD_POWER = 22288,
 
         // Priest talent and glyph
         SPELL_EMPOWERED_RENEW_R1 = 63534,
@@ -67,17 +80,188 @@ namespace BlackwingLairHelpers
         // Nefarian phase 3
         NPC_BONE_CONSTRUCT = 14605,
 
+        // Black drakes and Chromaggus
+        NPC_FIREMAW = 11983,
+        NPC_FLAMEGOR = 11981,
+        NPC_EBONROC = 14601,
+        NPC_CHROMAGGUS = 14020,
+
         // Trash
-        NPC_DEATH_TALON_WYRMGUARD = 12460
+        NPC_DEATH_TALON_WYRMGUARD = 12460,
+        NPC_MASTER_ELEMENTAL_SHAPER_KRIXIX = 14401
     };
 
+    constexpr uint32 BWL_MAP_ID = 469;
     constexpr float BROODLORD_SAFE_DISTANCE = 18.0f;
+    // War Stomp reaches 15 yd and melee on a Wyrmguard stands up to 7.83 yd from its center.
+    constexpr float WYRMGUARD_SPREAD_DISTANCE = 23.0f;
+    // Ranged bots keep this far from a Wyrmguard that does not attack them.
+    constexpr float WYRMGUARD_SAFE_DISTANCE = 16.0f;
+    // How often a bot refreshes the Wyrmguard tanks and owners (ms).
+    constexpr uint32 WYRMGUARD_OWNERS_INTERVAL_MS = 500;
+    // The foot of Ebonroc's ramp: the turning point of his route (waypoints 857800).
+    constexpr float EBONROC_RAMP_FOOT_X = -7414.41f;
+    constexpr float EBONROC_RAMP_FOOT_Y = -963.30f;
+    constexpr float EBONROC_RAMP_FOOT_Z = 466.54f;
+    // No bot opens on the pack unless Ebonroc walks up his route at least this far from the foot.
+    constexpr float EBONROC_PULL_CLEARANCE = 20.0f;
+    // His route goes from the top down to the foot and back up to the top (waypoint_data).
+    constexpr uint32 EBONROC_WAYPOINT_FOOT = 7;
+    constexpr uint32 EBONROC_WAYPOINT_TOP = 13;
+    // A held Wyrmguard is pulled back until it is this far from the foot: aggro 23 yd, reach 7.83 yd and a margin.
+    constexpr float WYRMGUARD_PULL_BACK_DISTANCE = 45.0f;
+    // An owner taunts its Wyrmguard as soon as it is this close (the taunt reaches 30 yd).
+    constexpr float WYRMGUARD_TAKE_RANGE = 28.0f;
+    // The tank walks to this far past WYRMGUARD_PULL_BACK_DISTANCE from the foot, so that the pack ends beyond it.
+    constexpr float WYRMGUARD_PULL_BACK_REACH = 10.0f;
+    // The off-tanks go to their stations while the leader is this close to the foot of Ebonroc's ramp.
+    constexpr float WYRMGUARD_STATION_LEADER_RANGE = 110.0f;
+    // The leader is on the pack's floor within this Z of the foot: the ramp is 10.6 yd above, a group below 16.6.
+    constexpr float WYRMGUARD_FLOOR_TOLERANCE = 12.0f;
+    // A station is this far to the side of the point where the pull back ends, so that the Wyrmguards arrive within
+    // taunt reach of both off-tanks.
+    constexpr float WYRMGUARD_STATION_SIDE = 10.0f;
+    constexpr float WYRMGUARD_STATION_RADIUS = 3.0f;
+    // The take bound: a Wyrmguard that stays out of taunt reach this long after the tag is fetched.
+    constexpr uint32 WYRMGUARD_STATION_TAKE_BOUND_MS = 8 * IN_MILLISECONDS;
+    // The pack reads as unengaged until the tag lands (0.6 s) and the formation joins, so holds stay this long.
+    constexpr uint32 WYRMGUARD_TAG_FLIGHT_GRACE_MS = 2 * IN_MILLISECONDS;
+    // The main tank waits by the puller: its point is at least this far from the foot (Ebonroc's aggro 23 yd, plus 2)
+    // and this far from every pack home and Krixix (the aggro of a bot tank on the move 24.7 yd, plus 2).
+    constexpr float EBONROC_WAIT_CLEARANCE = 25.0f;
+    constexpr float WYRMGUARD_WAIT_CLEARANCE = 26.7f;
+    // The pull back line (55 yd), plus War Stomp and melee reach of a Wyrmguard on it (23 yd), plus 2 yd.
+    constexpr float WYRMGUARD_RAID_WAIT_DISTANCE = 80.0f;
+    // Seen from the foot, the hall has floor for both stations and the raid's line within 18 degrees of 122 degrees
+    // (navmesh: 102 to 141).
+    constexpr float WYRMGUARD_HALL_ANGLE = 122.0f * static_cast<float>(M_PI) / 180.0f;
+    constexpr float WYRMGUARD_HALL_SECTOR = 18.0f * static_cast<float>(M_PI) / 180.0f;
+    // The leader is at the pack within this distance of its middle (a hunter's longest tag, 41 yd, plus the spread).
+    constexpr float WYRMGUARD_CALL_LEADER_RANGE = 50.0f;
+    // A state holds this long before it is called, calls are this far apart, and a leader away this long starts again.
+    constexpr uint32 WYRMGUARD_CALL_SETTLE_MS = 1 * IN_MILLISECONDS;
+    constexpr uint32 WYRMGUARD_CALL_GAP_MS = 5 * IN_MILLISECONDS;
+    constexpr uint32 WYRMGUARD_CALL_REENTRY_MS = 5 * IN_MILLISECONDS;
 
+    // Chromaggus casts a breath 30 s after the pull and then every 30 s. Each one hits all he can see.
+    constexpr uint32 CHROMAGGUS_BREATH_INTERVAL_MS = 30 * IN_MILLISECONDS;
+    // The raid leaves his sight this long before a breath: the walk to the hiding spot.
+    constexpr uint32 CHROMAGGUS_HIDE_LEAD_MS = 8 * IN_MILLISECONDS;
+    // A breath that he is late with (he was casting something else) is waited for this long.
+    constexpr uint32 CHROMAGGUS_BREATH_LATE_MS = 4 * IN_MILLISECONDS;
+    constexpr float CHROMAGGUS_HIDE_SEARCH_RADIUS = 60.0f;
+    // DATA_CHROMAGGUS of the instance script.
+    constexpr uint32 CHROMAGGUS_DATA = 6;
+
+    // What the main tank tells the leader before the pull.
+    enum class WyrmguardEbonrocCall : uint8
+    {
+        None,
+        // Ebonroc can reach the pack.
+        Wait,
+        // Ebonroc is clear but an off-tank is not at its station.
+        Position,
+        // Ebonroc is clear and both stations are taken.
+        Clear
+    };
+
+    // The engaged Chromaggus that the bot must be out of sight of now, or nullptr. His victim and the main tank stay.
+    Unit* GetChromaggusToHideFrom(PlayerbotAI* botAI);
+    // The nearest spot that Chromaggus cannot see, kept until the breath is over or he sees it.
+    bool GetChromaggusHideSpot(PlayerbotAI* botAI, Unit* chromaggus, Position& spot);
+    // Where the bot stood before it hid, while the breath is over and Chromaggus still cannot see the bot.
+    bool GetChromaggusReturnSpot(PlayerbotAI* botAI, Position& spot);
+    void ReleaseChromaggusHide(PlayerbotAI* botAI);
     bool IsActiveSuppressionDeviceInRange(GameObject const* go, Player const* bot);
     bool AreRazorgoreEggsAlive(PlayerbotAI* botAI);
     bool IsRazorgoreOffTank(Player* bot);
     bool IsNonBABotNearPosition(Player const* bot, Position const& position, float distance);
     bool IsCorruptedWhelp(Unit const* unit);
+    bool IsPackWyrmguard(Unit const* unit);
+    std::vector<Unit*> GetWyrmguardAttackers(PlayerbotAI* botAI, bool packOnly = true);
+    // The owner of each Wyrmguard in combat, a guid pair so that a value can keep it from tick to tick.
+    struct WyrmguardOwnerGuids
+    {
+        ObjectGuid wyrmguard;
+        ObjectGuid owner;
+    };
+    using WyrmguardOwners = std::vector<std::pair<Unit*, Player*>>;
+
+    // Only the value "bwl wyrmguard owners" calls this.
+    std::vector<WyrmguardOwnerGuids> CalculateWyrmguardOwners(PlayerbotAI* botAI);
+    // The group scan: only the value "bwl wyrmguard tanks" calls this, with its last result. The bot tanks are in the
+    // module's tank order (main tank, then the assist tanks); the first three own the slots.
+    std::vector<ObjectGuid> CalculateWyrmguardTanks(PlayerbotAI* botAI, std::vector<ObjectGuid> const& previous);
+    // The first bot tank that is alive in tank order: the main tank, unless that one is a human or dead.
+    Player* GetWyrmguardMainTank(PlayerbotAI* botAI);
+    // The angle from the foot of Ebonroc's ramp to the leader at the start of the pack fight (to the leader now before
+    // it), or to the bot if it has none, kept where the hall has floor.
+    float GetWyrmguardPullBackAngle(PlayerbotAI* botAI);
+    // The station of an off-tank: beside the point where the pull back ends. False for slot 0 and for a bot that is
+    // not an owner.
+    bool GetWyrmguardStation(PlayerbotAI* botAI, Position& station);
+    // The direction out to the side of an off-tank, at right angles to the line from the foot to the leader. sign is +1
+    // for slot 1 and -1 for slot 2.
+    bool GetWyrmguardSideAngle(PlayerbotAI* botAI, float& angle, float* sign = nullptr);
+    // True while an off-tank must stay at its station: out of combat before the pull, and while its own Wyrmguard is
+    // not on a tank yet or on the puller or its pet, for the take bound at most.
+    bool IsWyrmguardStationActive(PlayerbotAI* botAI);
+    // Both off-tanks in the map stand at their stations. One that is dead, in combat or released does not count.
+    bool AreWyrmguardStationsTaken(PlayerbotAI* botAI);
+    // True for an unengaged pack Wyrmguard or Krixix while Ebonroc can reach the pack: the bot does not open on it,
+    // unless the player ordered it to with `attack` or `pull`.
+    bool IsWyrmguardTagHeld(PlayerbotAI* botAI, Unit const* target);
+    // The living unit that the player told the bot to attack, also while it is not the bot's target. Else null.
+    Unit* GetAttackOrderTarget(PlayerbotAI* botAI);
+    // The pack Wyrmguard or Krixix that the player told the bot to attack, while it is the bot's target. Else null.
+    Unit* GetWyrmguardAttackOrder(PlayerbotAI* botAI);
+    // True under an attack order for another unit than the tank's own Wyrmguard.
+    bool IsWyrmguardTankOrderedAway(PlayerbotAI* botAI);
+    // Ebonroc is dead or gone, or walks up his ramp clear of the foot, so that a pull may start.
+    bool IsEbonrocClearForPull(Player* bot);
+    // The call that the main tank owes the leader now, or None. Only this and NoteWyrmguardEbonrocCall write the
+    // bookkeeping of the calls.
+    WyrmguardEbonrocCall GetDueWyrmguardEbonrocCall(PlayerbotAI* botAI);
+    void NoteWyrmguardEbonrocCall(PlayerbotAI* botAI, WyrmguardEbonrocCall call);
+    // The distance from the foot that the bot does not follow the leader nearer than, or 0 for none.
+    float GetWyrmguardWaitLine(PlayerbotAI* botAI);
+    // Where the bot waits for the pull, or false: see the definition. The bot walks there and does not follow.
+    bool GetWyrmguardWaitPoint(PlayerbotAI* botAI, Position& point, bool ignoreStay = false);
+    // The wait point ends with the tag, and the leader is still at the pack then: the bot does not follow him there
+    // during the DPS hold.
+    bool IsWyrmguardFollowHeld(PlayerbotAI* botAI);
+    // A direct command (follow, go, summon, flee) releases the bot from its station, wait point and follow hold until
+    // the fight ends. `attack` on the pack releases it while that target is current.
+    void NoteWyrmguardRelease(PlayerbotAI* botAI);
+    bool IsWyrmguardReleased(PlayerbotAI* botAI);
+    // The main tank is out of combat after the tag and its wait line still holds: no follow, assist or reach.
+    bool IsWyrmguardMainTankWaiting(PlayerbotAI* botAI);
+    Unit* FindWyrmguardToPullBack(PlayerbotAI* botAI);
+    Unit* GetAssignedWyrmguard(PlayerbotAI* botAI);
+    Unit* GetAssignedWyrmguard(Player* bot, WyrmguardOwners const& owners);
+    Unit* GetWyrmguardKillTarget(std::vector<Unit*> const& wyrmguards);
+    WyrmguardOwners GetWyrmguardOwners(PlayerbotAI* botAI);
+    bool IsAssignedToOtherTank(Player* bot, Unit const* wyrmguard, WyrmguardOwners const& owners);
+    // Writes what the bot sees of the pack fight to the state of the instance. Only the action
+    // "bwl death talon wyrmguard track" calls it, while IsWyrmguardTrackingDue sees a difference.
+    bool IsWyrmguardTrackingDue(PlayerbotAI* botAI);
+    void TrackWyrmguardPack(PlayerbotAI* botAI);
+    bool IsWyrmguardPullTagged(PlayerbotAI* botAI);
+    // The raid left the pack: no pack fight runs and the leader is out of the station range, so the state of the
+    // instance (marks, pull angle, calls, releases) is stale.
+    bool IsWyrmguardInstanceStale(PlayerbotAI* botAI);
+    // Drops the stale state of the instance and the Skull that this module set. Returns true when it dropped one.
+    bool ResetWyrmguardInstance(PlayerbotAI* botAI);
+    std::vector<Unit*> GetEngagedPackWyrmguards(Player* bot);
+    bool IsWyrmguardHoldActive(PlayerbotAI* botAI);
+    bool IsWyrmguardTankHolding(PlayerbotAI* botAI);
+    Unit* FindWyrmguardToMoveAwayFrom(PlayerbotAI* botAI);
+    Unit* FindWyrmguardToSpreadFrom(PlayerbotAI* botAI, Unit const* wyrmguard);
+    bool AreWyrmguardsHeldAndSpread(PlayerbotAI* botAI, std::vector<Unit*> const& wyrmguards);
+    bool IsNearWyrmguardPack(Player const* bot);
+    bool MarkWyrmguards(PlayerbotAI* botAI);
+    std::vector<Unit*> GetUnengagedDrakes(Player* bot);
+    bool IsStepTowardsDrake(Player const* bot, std::vector<Unit*> const& drakes, float x, float y);
     bool IsCorruptedTotemEntry(uint32 entry);
     bool IsCorruptedTotem(Unit const* unit);
     Unit* FindCorruptedTotem(PlayerbotAI* botAI);
