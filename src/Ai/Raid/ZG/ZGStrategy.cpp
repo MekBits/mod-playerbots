@@ -5,26 +5,38 @@
  */
 
 #include "ZGStrategy.h"
-#include "EncounterHelpers.h"
 #include "Playerbots.h"
 #include "ZGHelpers.h"
 #include "ZGMultipliers.h"
 
 using namespace ZulGurubHelpers;
 
-namespace
+void RaidZulGurubStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
-bool IsThekalTrioMember(uint32 entry)
-{
-    return entry == static_cast<uint32>(ZulGurubNpcs::NPC_HIGH_PRIEST_THEKAL) ||
-           entry == static_cast<uint32>(ZulGurubNpcs::NPC_ZEALOT_ZATH) ||
-           entry == static_cast<uint32>(ZulGurubNpcs::NPC_ZEALOT_LORKHAN);
+    // High Priest Thekal
+    triggers.push_back(new TriggerNode("high priest thekal held member",
+        { NextAction("high priest thekal stop attacking held member", ACTION_RAID + 2) }));
+
+    // Bloodlord Mandokir
+    triggers.push_back(new TriggerNode("bloodlord mandokir threatening gaze",
+        { NextAction("bloodlord mandokir stop causing threat", ACTION_EMERGENCY + 6) }));
+
+    // High Priest Venoxis
+    triggers.push_back(new TriggerNode("high priest venoxis holy wrath",
+        { NextAction("high priest venoxis avoid holy wrath", ACTION_RAID + 1) }));
+
+    // Jin'do the Hexxer
+    triggers.push_back(new TriggerNode("jin'do the hexxer totem or ward",
+        { NextAction("jin'do the hexxer mark totem or ward", ACTION_RAID + 1) }));
 }
-}  // namespace
 
 void RaidZulGurubStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
     multipliers.push_back(new HakkarKeepPoisonousBloodMultiplier(botAI));
+    multipliers.push_back(new HighPriestThekalHoldTrioMultiplier(botAI));
+    multipliers.push_back(new HighPriestVenoxisKeepRangedOutOfMeleeMultiplier(botAI));
+    multipliers.push_back(new JindoTheHexxerKeepDelusionsMultiplier(botAI));
+    multipliers.push_back(new BloodlordMandokirCauseNoThreatUnderGazeMultiplier(botAI));
 }
 
 void RaidZulGurubStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExclusionType type)
@@ -32,39 +44,6 @@ void RaidZulGurubStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetVal
     if (type != TargetValueExclusionType::DpsTarget && type != TargetValueExclusionType::DebuffTarget)
         return;
 
-    Player* bot = botAI->GetBot();
-    if (!EncounterHelpers::IsEncounterInProgress(bot, ZG_MAP_ID))
-        return;
-
-    // Thekal's first phase: a low member of the trio is left alone while another is still high.
-    AiObjectContext* context = botAI->GetAiObjectContext();
-    std::vector<Unit*> trio;
-    for (ObjectGuid const guid : AI_VALUE(GuidVector, "attackers"))
-    {
-        Unit* unit = botAI->GetUnit(guid);
-        if (!unit || !unit->IsAlive())
-            continue;
-
-        if (IsThekalTrioMember(unit->GetEntry()))
-            trio.push_back(unit);
-    }
-
-    if (trio.size() < 2)
-        return;
-
-    bool anyHigh = false;
-    for (Unit* unit : trio)
-    {
-        if (unit->GetHealthPct() > THEKAL_TRIO_SYNC_HEALTH_PCT)
-            anyHigh = true;
-    }
-
-    if (!anyHigh)
-        return;
-
-    for (Unit* unit : trio)
-    {
-        if (unit->GetHealthPct() <= THEKAL_TRIO_SYNC_HEALTH_PCT)
-            exclusions.insert(unit->GetGUID());
-    }
+    for (Unit* member : GetThekalTrio(botAI->GetBot()).held)
+        exclusions.insert(member->GetGUID());
 }
