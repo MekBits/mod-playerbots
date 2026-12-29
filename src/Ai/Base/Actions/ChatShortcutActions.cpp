@@ -213,7 +213,7 @@ bool GrindChatShortcutAction::Execute(Event /*event*/)
     return true;
 }
 
-bool TankAttackChatShortcutAction::Execute(Event /*event*/)
+bool TankAttackChatShortcutAction::Execute(Event event)
 {
     Player* master = GetMaster();
     if (!master)
@@ -231,6 +231,10 @@ bool TankAttackChatShortcutAction::Execute(Event /*event*/)
 
     botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
         "attacking", "Attacking", {}));
+
+    // Not a follow-up action: the reaction engine runs none, and after the Reset() above the combat engine's queue is
+    // cleared before it runs again.
+    botAI->DoSpecificAction("attack my target", event, true);
     return true;
 }
 
