@@ -21,6 +21,7 @@ only if it also happens there. Like the original, this module needs the
 | A race without facial hair rows gets facial hair 0 | The server crashed at startup with a custom race | [#3153](https://github.com/mod-playerbots/mod-playerbots/pull/3153), merged after our base as a wider change |
 | `wait for attack time` refuses a number of more than two digits | A very long number crashed the server | Not sent |
 | A subgroup range in `@group` stops at the last subgroup | A huge range such as `@group4294967295-1` filled the memory | Not sent |
+| A bad action in a custom strategy line is skipped | A `cs` line such as `timer>follow!1!2` crashed the server | Not sent |
 
 ### Hooks for other modules
 
