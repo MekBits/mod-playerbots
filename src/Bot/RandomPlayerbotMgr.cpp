@@ -14,6 +14,7 @@
 #include "CellImpl.h"
 #include "ChannelMgr.h"
 #include "Common.h"
+#include "Containers.h"
 #include "DBCStores.h"
 #include "DBCStructure.h"
 #include "DatabaseEnv.h"
@@ -1400,7 +1401,66 @@ void RandomPlayerbotMgr::CheckBgQueue()
         updateBGInstanceCount(BATTLEGROUND_QUEUE_WS, wsBrackets, randomBotAutoJoinBGWSCount);
     }
 
+    // A match can start with open slots, so a player inside one counts as well as a player who waits.
+    std::set<std::pair<uint32, uint32>> playerQueues;
+    for (auto const& [queueType, brackets] : BattlegroundData)
+        for (auto const& [bracket, info] : brackets)
+            if (info.bgAlliancePlayerCount + info.bgHordePlayerCount)
+                playerQueues.emplace(queueType, bracket);
+
+    // Bots with the bg strategy had since the last check to fill these queues.
+    std::set<ObjectGuid> queuedBots;
+    for (auto const& [queueType, bracket] : playerQueues)
+        if (_playerBgQueues.contains({queueType, bracket}))
+            FillBgQueueWithoutStrategy(BattlegroundQueueTypeId(queueType), bracket, queuedBots);
+    _playerBgQueues = std::move(playerQueues);
+
     LogBattlegroundInfo();
+}
+
+void RandomPlayerbotMgr::FillBgQueueWithoutStrategy(BattlegroundQueueTypeId queueTypeId, uint32 bracket,
+                                                    std::set<ObjectGuid>& queuedBots)
+{
+    Battleground* bg = sBattlegroundMgr->GetBattlegroundTemplate(BattlegroundMgr::BGTemplateId(queueTypeId));
+    if (!bg)
+        return;
+
+    BattlegroundInfo const& info = BattlegroundData[queueTypeId][bracket];
+    auto needsBots = [&](TeamId teamId)
+    {
+        uint32 const queued = teamId == TEAM_ALLIANCE ? info.bgAllianceBotCount + info.bgAlliancePlayerCount
+                                                      : info.bgHordeBotCount + info.bgHordePlayerCount;
+        return queued < info.DemandedBgSlotsPerTeam(bg->GetMaxPlayersPerTeam(), teamId);
+    };
+
+    std::vector<Player*> candidates;
+    for (auto const& [guid, bot] : playerBots)
+    {
+        if (!bot || !bot->IsInWorld() || bot->IsBeingTeleported() || !bot->IsAlive() || bot->GetGroup() ||
+            !IsRandomBot(bot) || bot->GetLevel() < info.minLevel || bot->GetLevel() > info.maxLevel ||
+            bot->GetMap()->Instanceable() || queuedBots.contains(guid) || !needsBots(bot->GetTeamId()))
+            continue;
+
+        PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+        if (botAI && !botAI->HasStrategy("bg", BOT_STATE_NON_COMBAT))
+            candidates.push_back(bot);
+    }
+
+    Acore::Containers::RandomShuffle(candidates);
+    for (Player* bot : candidates)
+    {
+        // The action counts the bot in BattlegroundData when it queues.
+        if (!needsBots(bot->GetTeamId()))
+            continue;
+
+        PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
+        Value<uint32>* bgType = botAI->GetAiObjectContext()->GetValue<uint32>("bg type");
+        bgType->Set(queueTypeId);
+        if (botAI->DoSpecificAction("bg join", Event(), true))
+            queuedBots.insert(bot->GetGUID());
+        else
+            bgType->Set(0);
+    }
 }
 
 void RandomPlayerbotMgr::LogBattlegroundInfo()

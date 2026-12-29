@@ -268,6 +268,11 @@ private:
                          std::string const& data = "");
     void GetBots();
     std::vector<uint32> GetBgBots(uint32 bracket);
+    // Queues bots that another module took the "bg" strategy from, for a real player's battleground.
+    // A join takes effect on the next tick, so queuedBots keeps a bot out of a second queue in this check.
+    void FillBgQueueWithoutStrategy(BattlegroundQueueTypeId queueTypeId, uint32 bracket,
+                                    std::set<ObjectGuid>& queuedBots);
+    std::set<std::pair<uint32, uint32>> _playerBgQueues;  // queue type and bracket, from the last check
     time_t BgCheckTimer;
     time_t LfgCheckTimer;
     time_t PlayersCheckTimer;
