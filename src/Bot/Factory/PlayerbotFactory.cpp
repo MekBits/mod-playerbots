@@ -5,6 +5,7 @@
  */
 
 #include "PlayerbotFactory.h"
+#include "BotRosterHooks.h"
 #include "SpellHistory.h"
 #include "PlayerbotsDatabase.h"
 #include "AccountMgr.h"
@@ -826,6 +827,9 @@ void PlayerbotFactory::Prepare()
 
 void PlayerbotFactory::Randomize(bool incremental)
 {
+    if (BotRosterKeepBuild(bot))
+        return;
+
     // if (sPlayerbotAIConfig.DisableRandomLevels)
     //     return;
 
@@ -1103,8 +1107,11 @@ void PlayerbotFactory::Refresh()
     InitReagents();
     InitConsumables();
     InitPotions();
-    InitPet();
-    InitPetTalents();
+    if (!BotRosterKeepBuild(bot))
+    {
+        InitPet();
+        InitPetTalents();
+    }
     InitSkills();
     InitClassSpells();
     InitAvailableSpells();
@@ -1112,12 +1119,13 @@ void PlayerbotFactory::Refresh()
     InitSpecialSpells();
     InitMounts();
     InitKeyring();
-    if (!sPlayerbotAIConfig.EquipAndSpecPersistence ||
-        bot->GetLevel() < sPlayerbotAIConfig.EquipAndSpecPersistenceLevel)
+    if (!BotRosterKeepBuild(bot) &&
+        (!sPlayerbotAIConfig.EquipAndSpecPersistence ||
+         bot->GetLevel() < sPlayerbotAIConfig.EquipAndSpecPersistenceLevel))
     {
         InitTalentsTree(true, true, true);
     }
-    if (bot->GetLevel() >= sPlayerbotAIConfig.MinEnchantingBotLevel)
+    if (!BotRosterKeepBuild(bot) && bot->GetLevel() >= sPlayerbotAIConfig.MinEnchantingBotLevel)
         ApplyEnchantAndGemsNew();
     bot->DurabilityRepairAll(false, 1.0f, false);
     if (bot->isDead())
@@ -1652,6 +1660,9 @@ void PlayerbotFactory::ClearSkills()
 
 void PlayerbotFactory::ClearEverything()
 {
+    if (BotRosterKeepBuild(bot))
+        return;
+
     bot->GiveLevel(bot->getClass() == CLASS_DEATH_KNIGHT ? sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL)
                                                          : sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL));
     bot->SetUInt32Value(PLAYER_XP, 0);
@@ -3960,6 +3971,9 @@ void PlayerbotFactory::InitInstanceQuests()
 
 void PlayerbotFactory::ClearInventory()
 {
+    if (BotRosterKeepBuild(bot))
+        return;
+
     DestroyItemsVisitor visitor(bot);
     IterateItems(&visitor);
 }

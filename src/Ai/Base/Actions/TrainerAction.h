@@ -59,6 +59,7 @@ class BisGearAction : public Action
 public:
     BisGearAction(PlayerbotAI* botAI) : Action(botAI, "autogear bis") {}
     bool Execute(Event event) override;
+    bool ApplyBis(uint16 ilvl);
 
 private:
     bool RunAutogearFallback(uint16 effectiveIlvl);

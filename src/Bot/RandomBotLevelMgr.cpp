@@ -9,6 +9,7 @@
  */
 
 #include "RandomBotLevelMgr.h"
+#include "BotRosterHooks.h"
 #include "ArenaTeamMgr.h"
 #include "DatabaseEnv.h"
 #include "LFGMgr.h"
@@ -295,6 +296,9 @@ void RandomBotLevelMgr::AdjustBotToRange(Player* bot, int targetRangeIndex, Team
 {
     if (!bot || !bot->IsInWorld() || !bot->GetSession() || bot->GetSession()->IsLoggingOut() ||
         bot->IsDuringRemoveFromWorld())
+        return;
+
+    if (BotRosterKeepBuild(bot))
         return;
 
     if (targetRangeIndex < 0 || targetRangeIndex >= _numRanges)

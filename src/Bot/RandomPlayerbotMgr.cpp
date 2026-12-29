@@ -5,6 +5,7 @@
  */
 
 #include "RandomPlayerbotMgr.h"
+#include "BotRosterHooks.h"
 #include "PlayerbotsDatabase.h"
 #include "AiFactory.h"
 #include "Battleground.h"
@@ -544,6 +545,9 @@ void RandomPlayerbotMgr::UpdateAIInternal(uint32 /*elapsed*/, bool /*minimal*/)
 // or AddClassAccountPoolSize are set to 0. If so, their associated accounts will be unassigned (type 0)
 void RandomPlayerbotMgr::AssignAccountTypes()
 {
+    if (gBotRosterHooks)
+        gBotRosterHooks->OnAssignAccountTypes();
+
     LOG_INFO("playerbots", "Assigning account types for random bot accounts...");
 
     // Clear existing filtered lists
@@ -867,6 +871,10 @@ bool RandomPlayerbotMgr::IsRemovableBot(Player* bot)
 
     // In a dungeon or raid (IsDungeon() covers both).
     if (bot->GetMap()->IsDungeon())
+        return false;
+
+    // A roster module holds it online; logging it out would only make the module log it in again.
+    if (gBotRosterHooks && gBotRosterHooks->KeepOnline(bot))
         return false;
 
     // Controlled by a real player. IsRandomBot is not enough if a real player is logged into a randombot.
@@ -2562,6 +2570,45 @@ void RandomPlayerbotMgr::GetBots()
                 break;
         } while (result->NextRow());
     }
+}
+
+bool RandomPlayerbotMgr::EnsureRandomBot(uint32 bot)
+{
+    // GetBots() returns early on a non-empty currentBots and stops at bot_count: run it before inserting.
+    if (!GetEventValue(0, "bot_count"))
+        return false;
+
+    GetBots();
+
+    // Someone else has this character online (alt bot or a real login): ProcessBot would report true forever.
+    if (ObjectAccessor::FindConnectedPlayer(ObjectGuid::Create<HighGuid::Player>(bot)) && !GetPlayerBot(bot))
+    {
+        currentBots.erase(bot);
+        return false;
+    }
+
+    if (!GetEventValue(bot, "add"))
+    {
+        SetEventValue(bot, "add", 1, YEAR);
+        SetEventValue(bot, "logout", 0, 0);
+    }
+
+    currentBots.insert(bot);
+
+    // MaxRandomBots can leave no login budget, so log in directly instead of waiting for UpdateAIInternal.
+    return !GetPlayerBot(bot) && ProcessBot(bot);
+}
+
+void RandomPlayerbotMgr::ReleaseRandomBot(uint32 bot)
+{
+    if (!GetEventValue(bot, "add"))
+        return;
+
+    SetEventValue(bot, "add", 0, 0);
+
+    // An online or loading bot stays in currentBots so ProcessBot logs it out (after it leaves a group).
+    if (!GetPlayerBot(bot) && !botLoading.contains(ObjectGuid::Create<HighGuid::Player>(bot)))
+        currentBots.erase(bot);
 }
 
 std::vector<uint32> RandomPlayerbotMgr::GetBgBots(uint32 bracket)

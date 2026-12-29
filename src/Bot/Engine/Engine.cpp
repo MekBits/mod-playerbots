@@ -9,6 +9,7 @@
 #include "Event.h"
 #include "PerfMonitor.h"
 #include "Playerbots.h"
+#include "BotRosterHooks.h"
 #include "Queue.h"
 #include "Strategy.h"
 #include "Timer.h"
@@ -614,6 +615,9 @@ bool Engine::ListenAndExecute(Action* action, Event event)
 
         return actionExecuted;
     }
+
+    if (gBotRosterHooks && !gBotRosterHooks->AllowAction(botAI->GetBot(), action, event))
+        return false;
 
     if (actionExecutionListeners.Before(action, event))
     {

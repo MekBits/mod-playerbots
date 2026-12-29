@@ -12,6 +12,7 @@
 #include "PlayerbotFactory.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
+#include "BotRosterHooks.h"
 #include "ReputationMgr.h"
 #include "Trainer.h"
 
@@ -195,6 +196,8 @@ bool MaintenanceAction::Execute(Event /*event*/)
 
     botAI->TellMaster("I'm maintaining");
     PlayerbotFactory factory(bot, bot->GetLevel());
+    // A member's pet is build: InitPet also re-levels an existing pet and turns its autocast on.
+    bool const keepBuild = BotRosterKeepBuild(bot);
 
     if (!botAI->IsAltBot())
     {
@@ -205,18 +208,22 @@ bool MaintenanceAction::Execute(Event /*event*/)
         factory.InitReagents();
         factory.InitConsumables();
         factory.InitPotions();
-        factory.InitTalentsTree(true);
-        factory.InitPet();
-        factory.InitPetTalents();
+        if (!keepBuild)
+            factory.InitTalentsTree(true);
+        if (!keepBuild)
+            factory.InitPet();
+        if (!keepBuild)
+            factory.InitPetTalents();
         factory.InitSkills();
         factory.InitClassSpells();
         factory.InitAvailableSpells();
         factory.InitReputation();
         factory.InitSpecialSpells();
         factory.InitMounts();
-        factory.InitGlyphs(false);
+        if (!keepBuild)
+            factory.InitGlyphs(false);
         factory.InitKeyring();
-        if (bot->GetLevel() >= sPlayerbotAIConfig.MinEnchantingBotLevel)
+        if (!keepBuild && bot->GetLevel() >= sPlayerbotAIConfig.MinEnchantingBotLevel)
             factory.ApplyEnchantAndGemsNew();
     }
     else
@@ -242,13 +249,13 @@ bool MaintenanceAction::Execute(Event /*event*/)
         if (sPlayerbotAIConfig.AltMaintenancePotions)
             factory.InitPotions();
 
-        if (sPlayerbotAIConfig.AltMaintenanceTalentTree)
+        if (sPlayerbotAIConfig.AltMaintenanceTalentTree && !keepBuild)
             factory.InitTalentsTree(true);
 
-        if (sPlayerbotAIConfig.AltMaintenancePet)
+        if (sPlayerbotAIConfig.AltMaintenancePet && !keepBuild)
             factory.InitPet();
 
-        if (sPlayerbotAIConfig.AltMaintenancePetTalents)
+        if (sPlayerbotAIConfig.AltMaintenancePetTalents && !keepBuild)
             factory.InitPetTalents();
 
         if (sPlayerbotAIConfig.AltMaintenanceSkills)
@@ -269,13 +276,13 @@ bool MaintenanceAction::Execute(Event /*event*/)
         if (sPlayerbotAIConfig.AltMaintenanceMounts)
             factory.InitMounts();
 
-        if (sPlayerbotAIConfig.AltMaintenanceGlyphs)
+        if (sPlayerbotAIConfig.AltMaintenanceGlyphs && !keepBuild)
             factory.InitGlyphs(false);
 
         if (sPlayerbotAIConfig.AltMaintenanceKeyring)
             factory.InitKeyring();
 
-        if (sPlayerbotAIConfig.AltMaintenanceGemsEnchants &&
+        if (sPlayerbotAIConfig.AltMaintenanceGemsEnchants && !keepBuild &&
             bot->GetLevel() >= sPlayerbotAIConfig.MinEnchantingBotLevel)
             factory.ApplyEnchantAndGemsNew();
     }
@@ -382,6 +389,11 @@ bool BisGearAction::Execute(Event event)
         }
         ilvl = static_cast<uint16>(parsed);
     }
+    return ApplyBis(ilvl);
+}
+
+bool BisGearAction::ApplyBis(uint16 ilvl)
+{
     uint8 cls = bot->getClass();
     uint8 tab = AiFactory::GetPlayerSpecTab(bot);
     uint8 faction = bot->GetTeamId() == TEAM_ALLIANCE ? 1 : 2;
