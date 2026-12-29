@@ -22,6 +22,7 @@ LastMovement::LastMovement(LastMovement& other)
 {
     lastMoveShort = other.lastMoveShort;
     nextTeleport = other.nextTeleport;
+    FollowHoldUntil = other.FollowHoldUntil;
     lastPath = other.lastPath;
     priority = other.priority;
 }

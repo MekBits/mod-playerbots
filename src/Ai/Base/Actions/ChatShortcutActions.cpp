@@ -65,6 +65,8 @@ bool FollowChatShortcutAction::Execute(Event /*event*/)
     pos.Reset();
     posMap["stay"] = pos;
 
+    AI_VALUE(LastMovement&, "last movement").FollowHoldUntil = 0;
+
     if (bot->IsInCombat())
     {
         Formation* formation = AI_VALUE(Formation*, "formation");

@@ -39,6 +39,7 @@ public:
         lastMoveShort = other.lastMoveShort;
         lastPath = other.lastPath;
         nextTeleport = other.nextTeleport;
+        FollowHoldUntil = other.FollowHoldUntil;
         priority = other.priority;
         return *this;
     };
@@ -67,6 +68,9 @@ public:
     MovementPriority priority;
     TravelPath lastPath;
     time_t nextTeleport;
+    // After "teleport" the bot does not follow until this time, until the master comes through, or until the
+    // player sends "follow" or resets the AI.
+    time_t FollowHoldUntil{0};
     std::future<TravelPath> future;
 };
 
