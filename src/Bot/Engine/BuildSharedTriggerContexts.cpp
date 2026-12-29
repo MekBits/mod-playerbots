@@ -21,6 +21,7 @@
 #include "OSTriggerContext.h"
 #include "OnyTriggerContext.h"
 #include "RSTriggerContext.h"
+#include "RunOutContexts.h"
 #include "SSCTriggerContext.h"
 #include "SWPTriggerContext.h"
 #include "TKTriggerContext.h"
@@ -82,4 +83,5 @@ void AiObjectContext::BuildSharedTriggerContexts(
     triggerContexts.Add(new WotlkDungeonFoSTriggerContext());
     triggerContexts.Add(new WotlkDungeonPoSTriggerContext());
     triggerContexts.Add(new WotlkDungeonToCTriggerContext());
+    triggerContexts.Add(new RunOutTriggerContext());
 }

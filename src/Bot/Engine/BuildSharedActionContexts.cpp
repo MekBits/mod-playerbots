@@ -22,6 +22,7 @@
 #include "OSActionContext.h"
 #include "OnyActionContext.h"
 #include "RSActionContext.h"
+#include "RunOutContexts.h"
 #include "SSCActionContext.h"
 #include "SWPActionContext.h"
 #include "TKActionContext.h"
@@ -82,4 +83,5 @@ void AiObjectContext::BuildSharedActionContexts(
     actionContexts.Add(new WotlkDungeonFoSActionContext());
     actionContexts.Add(new WotlkDungeonPoSActionContext());
     actionContexts.Add(new WotlkDungeonToCActionContext());
+    actionContexts.Add(new RunOutActionContext());
 }

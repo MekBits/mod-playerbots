@@ -1855,6 +1855,16 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
         engines[BOT_STATE_NON_COMBAT]->removeStrategy(strat);
     }
 
+    // A separate strategy context, so a map's own strategy can run beside it without either removing the other.
+    bool const runOut = mapId == 189 || mapId == 229 || mapId == 429;
+    for (BotState state : {BOT_STATE_COMBAT, BOT_STATE_NON_COMBAT})
+    {
+        if (runOut)
+            engines[state]->addStrategy("vanilla-runout");
+        else
+            engines[state]->removeStrategy("vanilla-runout");
+    }
+
     std::string strategyName;
     switch (mapId)
     {

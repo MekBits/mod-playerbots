@@ -15,6 +15,7 @@
 #include "MaraValueContext.h"
 #include "MechValueContext.h"
 #include "MgTValueContext.h"
+#include "RunOutContexts.h"
 #include "SSCValueContext.h"
 #include "SWPValueContext.h"
 #include "TKValueContext.h"
@@ -41,4 +42,5 @@ void AiObjectContext::BuildSharedValueContexts(
     valueContexts.Add(new TbcDungeonMgTValueContext());
     valueContexts.Add(new TbcDungeonUnderbogValueContext());
     valueContexts.Add(new WotlkDungeonGDValueContext());
+    valueContexts.Add(new RunOutValueContext());
 }
