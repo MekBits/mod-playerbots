@@ -222,6 +222,7 @@ public:
     virtual bool Execute(Event event);
 
 private:
+    void GetRangedSlot40(uint32 index, float& distance, float& angle);
     KelthuzadBossHelper helper;
 };
 

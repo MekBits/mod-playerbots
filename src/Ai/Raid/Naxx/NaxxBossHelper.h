@@ -27,6 +27,13 @@ class Aura;
 
 const uint32 NAXX_MAP_ID = 533;
 
+// mod-individual-progression runs its 40-man Naxxramas as 10-man heroic, a difficulty WotLK Naxxramas does not have.
+inline bool IsNaxx40(Player const* bot)
+{
+    Map const* map = bot->FindMap();
+    return map && map->GetId() == NAXX_MAP_ID && map->GetDifficulty() == RAID_DIFFICULTY_10MAN_HEROIC;
+}
+
 template <class BossAiType>
 class GenericBossHelper : public AiObject
 {

@@ -7,6 +7,7 @@
 #include "NaxxActions.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include <algorithm>
 
 bool KelthuzadChooseTargetAction::Execute(Event /*event*/)
 {
@@ -109,6 +110,24 @@ bool KelthuzadChooseTargetAction::Execute(Event /*event*/)
     return Attack(target, false);
 }
 
+// Spreads the ranged of a 40-man raid over the 20 and 32 yd rings by circumference. Up to 32 of them stand more than the
+// 10 yd apart that Frost Blast and Mana Detonation reach.
+void KelthuzadPositionAction::GetRangedSlot40(uint32 index, float& distance, float& angle)
+{
+    uint32 ranged = 0;
+    if (Group* group = bot->GetGroup())
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+            if (ref->GetSource() && PlayerbotAI::IsRanged(ref->GetSource()))
+                ++ranged;
+
+    ranged = std::max(ranged, 1u);
+    index = std::min(index, ranged - 1); // -1 when the bot has no group
+    uint32 const inner = (ranged * 5 + 6) / 13;
+    bool const isInner = index < inner;
+    distance = isInner ? 20.0f : 32.0f;
+    angle = isInner ? index * 2 * M_PI / inner : (index - inner) * 2 * M_PI / (ranged - inner);
+}
+
 bool KelthuzadPositionAction::Execute(Event /*event*/)
 {
     if (!helper.UpdateBossAI())
@@ -137,7 +156,9 @@ bool KelthuzadPositionAction::Execute(Event /*event*/)
             else if (PlayerbotAI::IsRanged(bot))
             {
                 uint32 index = botAI->GetRangedIndex(bot);
-                if (index < 8)
+                if (IsNaxx40(bot))
+                    GetRangedSlot40(index, distance, angle);
+                else if (index < 8)
                 {
                     distance = 20.0f;
                     angle = index * M_PI / 4;
