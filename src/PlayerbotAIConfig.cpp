@@ -713,6 +713,12 @@ bool PlayerbotAIConfig::Initialize()
     AltMaintenanceKeyring = sConfigMgr->GetOption<bool>("Playerbots.AltMaintenanceKeyring", true);
     AltMaintenanceGemsEnchants = sConfigMgr->GetOption<bool>("Playerbots.AltMaintenanceGemsEnchants", true);
 
+    LevelAppropriateBags = sConfigMgr->GetOption<bool>("Playerbots.LevelAppropriateBags", false);
+    LevelAppropriateBagIds.clear();
+    LoadList<std::vector<uint32>>(sConfigMgr->GetOption<std::string>("Playerbots.LevelAppropriateBagIds",
+                                                                     "4238,4240,4245,10050,14046,21841,21843,41599"),
+                                  LevelAppropriateBagIds);
+
     AutoGearCommand = sConfigMgr->GetOption<int32>("Playerbots.AutoGearCommand", 1);
     AutoGearCommandAltBots = sConfigMgr->GetOption<int32>("Playerbots.AutoGearCommandAltBots", 1);
     AutoGearBisCommand = sConfigMgr->GetOption<int32>("Playerbots.AutoGearBisCommand", 0);

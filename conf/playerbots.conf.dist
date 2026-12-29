@@ -604,6 +604,21 @@ Playerbots.AltMaintenanceReputation = 1
 Playerbots.AltMaintenanceAttunementQuests = 1
 Playerbots.AltMaintenanceKeyring = 1
 
+# Give bots bags that match their level instead of Portable Holes
+# A bot gets the bag from LevelAppropriateBagIds with the most slots whose item level is at or below its level.
+# Randomize and init replace all bags, and leave the bag slots empty below the lowest bag's item level.
+# The maintenance command fills empty bag slots and swaps smaller bags for the new one, keeping their
+# contents (this needs a free backpack slot); bags with as many slots or more, and special bags (quivers,
+# soul bags, profession bags), are kept.
+# If LevelAppropriateBagIds contains no bag, an error is logged and bots get Portable Holes.
+# Default: 0 (disabled, every bag is a Portable Hole)
+Playerbots.LevelAppropriateBags = 0
+
+# Bags to choose from when LevelAppropriateBags is enabled (comma-separated list of item IDs)
+# Default: Linen Bag (6 slots, item level 5), Woolen Bag (8, 15), Small Silk Pack (10, 25), Mageweave Bag (12, 35),
+# Runecloth Bag (14, 52), Netherweave Bag (16, 63), Imbued Netherweave Bag (18, 68), Frostweave Bag (20, 80)
+Playerbots.LevelAppropriateBagIds = 4238,4240,4245,10050,14046,21841,21843,41599
+
 # Enable/Disable autogear command, which automatically upgrades bots' gear
 # The quality is limited by AutoGearQualityLimit and AutoGearScoreLimit
 # In-game syntax (the argument can only request at or below the configured limits):

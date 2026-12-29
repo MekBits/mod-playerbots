@@ -43,6 +43,7 @@
 #include "Trainer.h"
 #include "World.h"
 #include <array>
+#include <atomic>
 #include <unordered_set>
 #include <utility>
 
@@ -2914,9 +2915,39 @@ inline Item* StoreNewItemInInventorySlot(Player* player, uint32 newItemId, uint3
 
 void PlayerbotFactory::InitBags(bool destroyOld)
 {
+    uint32 newItemId = 51809;
+    if (sPlayerbotAIConfig.LevelAppropriateBags)
+    {
+        bool listHasBag = false;
+        uint32 const levelBag = GetLevelAppropriateBag(listHasBag);
+        if (!listHasBag)
+        {
+            static std::atomic<bool> logged = false;
+            if (!logged.exchange(true))
+                LOG_ERROR("playerbots",
+                          "Playerbots.LevelAppropriateBagIds contains no bag (item class 1, "
+                          "subclass 0), bots get Portable Holes");
+        }
+        else if (!destroyOld)
+        {
+            if (levelBag)
+                UpgradeBags(levelBag);
+            return;
+        }
+        else if (!levelBag)
+        {
+            // Below the lowest bag's item level a reset leaves the bag slots empty.
+            for (uint8 slot = INVENTORY_SLOT_BAG_START; slot < INVENTORY_SLOT_BAG_END; ++slot)
+                if (bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+                    bot->DestroyItem(INVENTORY_SLOT_BAG_0, slot, true);
+            return;
+        }
+        else
+            newItemId = levelBag;
+    }
+
     for (uint8 slot = INVENTORY_SLOT_BAG_START; slot < INVENTORY_SLOT_BAG_END; ++slot)
     {
-        uint32 newItemId = 51809;
         Item* old_bag = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
         if (old_bag && old_bag->GetTemplate()->ItemId == newItemId)
             continue;
@@ -2928,7 +2959,7 @@ void PlayerbotFactory::InitBags(bool destroyOld)
         if (old_bag && destroyOld)
             bot->DestroyItem(INVENTORY_SLOT_BAG_0, slot, true);
 
-        if (old_bag)
+        if (old_bag && !destroyOld)
             continue;
 
         bot->EquipNewItem(dest, newItemId, true);
@@ -2937,6 +2968,67 @@ void PlayerbotFactory::InitBags(bool destroyOld)
         //     newItem->AddToWorld();
         //     newItem->AddToUpdateQueueOf(bot);
         // }
+    }
+}
+
+uint32 PlayerbotFactory::GetLevelAppropriateBag(bool& listHasBag)
+{
+    uint32 bestItemId = 0;
+    uint32 bestSlots = 0;
+    for (uint32 itemId : sPlayerbotAIConfig.LevelAppropriateBagIds)
+    {
+        ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
+        if (!proto || proto->Class != ITEM_CLASS_CONTAINER || proto->SubClass != ITEM_SUBCLASS_CONTAINER)
+            continue;
+
+        listHasBag = true;
+        if (proto->ItemLevel > bot->GetLevel() || proto->ContainerSlots <= bestSlots)
+            continue;
+
+        bestItemId = itemId;
+        bestSlots = proto->ContainerSlots;
+    }
+
+    return bestItemId;
+}
+
+void PlayerbotFactory::UpgradeBags(uint32 newItemId)
+{
+    ItemTemplate const* newProto = sObjectMgr->GetItemTemplate(newItemId);
+    if (!newProto)
+        return;
+
+    for (uint8 slot = INVENTORY_SLOT_BAG_START; slot < INVENTORY_SLOT_BAG_END; ++slot)
+    {
+        Bag* oldBag = bot->GetBagByPos(slot);
+        if (!oldBag)
+        {
+            uint16 dest;
+            if (CanEquipUnseenItem(slot, dest, newItemId))
+                bot->EquipNewItem(dest, newItemId, true);
+            continue;
+        }
+
+        ItemTemplate const* oldProto = oldBag->GetTemplate();
+        if (oldProto->SubClass != ITEM_SUBCLASS_CONTAINER || oldProto->ContainerSlots >= newProto->ContainerSlots)
+            continue;
+
+        // Swapping an empty bag from the backpack onto an equipped bag makes the core move the contents across.
+        ItemPosCountVec dest;
+        if (bot->CanStoreNewItem(INVENTORY_SLOT_BAG_0, NULL_SLOT, dest, newItemId, 1) != EQUIP_ERR_OK)
+            continue;
+
+        Item* newBag = bot->StoreNewItem(dest, newItemId, true);
+        if (!newBag)
+            continue;
+
+        uint8 const backpackSlot = newBag->GetSlot();
+        bot->SwapItem(newBag->GetPos(), (INVENTORY_SLOT_BAG_0 << 8) | slot);
+
+        // The backpack slot now holds the emptied old bag, or the new bag if the swap was refused.
+        Item* leftover = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, backpackSlot);
+        if (leftover == newBag || (leftover == oldBag && oldBag->IsEmpty()))
+            bot->DestroyItem(INVENTORY_SLOT_BAG_0, backpackSlot, true);
     }
 }
 

@@ -455,6 +455,8 @@ public:
             AltMaintenanceGlyphs,
             AltMaintenanceKeyring,
             AltMaintenanceGemsEnchants;
+    bool LevelAppropriateBags;
+    std::vector<uint32> LevelAppropriateBagIds;
     int32 AutoGearCommand, AutoGearCommandAltBots, AutoGearQualityLimit, AutoGearScoreLimit;
     int32 AutoGearBisCommand;
 
