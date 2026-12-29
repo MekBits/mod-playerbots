@@ -5,36 +5,72 @@
  */
 
 #include "Aq20Triggers.h"
+#include "Aq20Actions.h"
 #include "Aq20Utils.h"
 
 bool Aq20MoveToCrystalTrigger::IsActive()
 {
-    if (Unit* boss = AI_VALUE2(Unit*, "find target", "ossirian the unscarred"))
-    {
-        if (boss->IsInCombat())
-        {
-            // if buff is active move to crystal
-            if (RaidAq20Utils::IsOssirianBuffActive(boss))
-                return true;
+    if (!RaidAq20Utils::IsInEncounter(bot, Aq20Encounter::Ossirian))
+        return false;
 
-            // if buff is not active a debuff will be, buff becomes active once debuff expires
-            // so move to crystal when debuff almost done, or based debuff time left and
-            // distance bot is from crystal (ie: start moving early enough to make it)
-            int32 debuffTimeRemaining = RaidAq20Utils::GetOssirianDebuffTimeRemaining(boss);
-            if (debuffTimeRemaining < 5000)
-                return true;
-            if (debuffTimeRemaining < 30000)
-            {
-                if (GameObject* crystal = RaidAq20Utils::GetNearestCrystal(boss))
-                {
-                    float botDist = bot->GetDistance(crystal);
-                    float timeToReach = botDist / bot->GetSpeed(MOVE_RUN);
-                    // bot should ideally activate crystal a ~5 seconds early (due to time it takes for crystal
-                    // to activate) so aim to get there in time to do so
-                    return debuffTimeRemaining - 5 * IN_MILLISECONDS < timeToReach * IN_MILLISECONDS;
-                }
-            }
-        }
-    }
-    return false;
+    return RaidAq20Utils::GetCrystalToReach(bot, RaidAq20Utils::GetOssirian(bot)) != nullptr;
+}
+
+bool OssirianPetStanceTrigger::IsActive()
+{
+    if (!EncounterHelpers::HasControllableMinion(bot))
+        return false;
+
+    Unit* ossirian =
+        RaidAq20Utils::IsInEncounter(bot, Aq20Encounter::Ossirian) ? RaidAq20Utils::GetOssirian(bot) : nullptr;
+    if (ossirian && RaidAq20Utils::IsHoldingForCrystal(bot, ossirian))
+        return EncounterHelpers::IsMinionStanceWrongForHold(bot, true);
+
+    // Out of the hold: only a stance this action set is given back.
+    auto* action =
+        static_cast<OssirianSetPetStanceAction*>(botAI->GetAiObjectContext()->GetAction("ossirian set pet stance"));
+    return action && action->HasSavedStances();
+}
+
+bool OssirianAttackHoldTrigger::IsActive()
+{
+    if (!RaidAq20Utils::IsInEncounter(bot, Aq20Encounter::Ossirian))
+        return false;
+
+    Unit* ossirian = RaidAq20Utils::GetOssirian(bot);
+    return ossirian &&
+           (!AI_VALUE(Unit*, "current target") || EncounterHelpers::IsAttackingTarget(bot, ossirian)) &&
+           RaidAq20Utils::IsHoldingAttack(bot, ossirian);
+}
+
+bool AyamissLarvaTrigger::IsActive()
+{
+    if (!RaidAq20Utils::IsInEncounter(bot, Aq20Encounter::Ayamiss) || !PlayerbotAI::IsDps(bot))
+        return false;
+
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (target && target->IsAlive() && target->GetEntry() == AYAMISS_LARVA_ENTRY)
+        return false;
+
+    return RaidAq20Utils::GetLarva(bot) != nullptr;
+}
+
+bool MoamArcaneEruptionTrigger::IsActive()
+{
+    if (bot->getClass() != CLASS_PRIEST || !RaidAq20Utils::IsInEncounter(bot, Aq20Encounter::Moam))
+        return false;
+
+    Unit* moam = RaidAq20Utils::GetMoam(bot);
+    return moam && moam->GetPowerPct(POWER_MANA) >= MOAM_SHIELD_MANA_PCT &&
+           RaidAq20Utils::GetMoamShieldTarget(botAI) != nullptr;
+}
+
+bool KurinnaxxSandTrapTrigger::IsActive()
+{
+    if (!RaidAq20Utils::IsInEncounter(bot, Aq20Encounter::Kurinnaxx))
+        return false;
+
+    std::vector<Position> traps = RaidAq20Utils::GetSandTraps(botAI);
+    return !traps.empty() &&
+           bot->GetExactDist2d(traps.front()) <= KURINNAXX_SAND_TRAP_RADIUS + KURINNAXX_SAND_TRAP_MARGIN;
 }
