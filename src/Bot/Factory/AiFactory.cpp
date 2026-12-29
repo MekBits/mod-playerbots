@@ -5,6 +5,7 @@
  */
 
 #include "AiFactory.h"
+#include "AccountBotPrefsHooks.h"
 #include "BattlegroundMgr.h"
 #include "DKAiObjectContext.h"
 #include "DruidAiObjectContext.h"
@@ -706,6 +707,10 @@ void AiFactory::AddDefaultNonCombatStrategies(Player* player, PlayerbotAI* const
             nonCombatEngine->removeStrategy("mount", false);
         }
     }
+
+    // Last, so no strategy list above can take it away again.
+    if (MasterPrefersSilentBots(facade->GetMaster()))
+        nonCombatEngine->addStrategy("silent", false);
 }
 
 Engine* AiFactory::createNonCombatEngine(Player* player, PlayerbotAI* const facade, AiObjectContext* aiObjectContext)
