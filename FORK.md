@@ -13,6 +13,7 @@ only if it also happens there. Like the original, this module needs the
 
 | Change | Why | Upstream |
 |---|---|---|
+| Only a game master can use the bot command `cdebug` | A player could crash the server with it, and change the travel paths that all bots share | [#3204](https://github.com/mod-playerbots/mod-playerbots/pull/3204), merged after our base |
 | An event stores the sender of a command as a GUID | The server read freed memory when the sender had logged out | [#3174](https://github.com/mod-playerbots/mod-playerbots/pull/3174), open |
 | A strategy change keeps the chat commands that wait in the queue | The commands were lost | [#3172](https://github.com/mod-playerbots/mod-playerbots/pull/3172), open |
 | Instance strategies also run in the reaction engine | They did not see follow, go, summon and flee | [#3162](https://github.com/mod-playerbots/mod-playerbots/pull/3162), merged after our base |
