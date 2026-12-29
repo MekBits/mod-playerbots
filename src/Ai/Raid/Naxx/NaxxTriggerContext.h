@@ -8,6 +8,7 @@
 #define PLAYERBOTS_NAXXTRIGGERCONTEXT_H
 
 #include "NamedObjectContext.h"
+#include "Naxx40Horsemen.h"
 #include "NaxxTriggers.h"
 
 class RaidNaxxTriggerContext : public NamedObjectContext<Trigger>
@@ -32,6 +33,7 @@ public:
 
         creators["four horsemen attractors"] = &RaidNaxxTriggerContext::four_horsemen_attractors;
         creators["four horsemen except attractors"] = &RaidNaxxTriggerContext::four_horsemen_except_attractors;
+        creators["naxx40 horsemen"] = &RaidNaxxTriggerContext::naxx40_horsemen;
 
         creators["sapphiron ground"] = &RaidNaxxTriggerContext::sapphiron_ground;
         creators["sapphiron flight"] = &RaidNaxxTriggerContext::sapphiron_flight;
@@ -68,6 +70,7 @@ private:
 
     static Trigger* four_horsemen_attractors(PlayerbotAI* botAI) { return new FourHorsemenAttractorsTrigger(botAI); }
     static Trigger* four_horsemen_except_attractors(PlayerbotAI* botAI) { return new FourHorsemenExceptAttractorsTrigger(botAI); }
+    static Trigger* naxx40_horsemen(PlayerbotAI* botAI) { return new Naxx40HorsemenTrigger(botAI); }
 
     static Trigger* sapphiron_ground(PlayerbotAI* botAI) { return new SapphironGroundTrigger(botAI); }
     static Trigger* sapphiron_flight(PlayerbotAI* botAI) { return new SapphironFlightTrigger(botAI); }

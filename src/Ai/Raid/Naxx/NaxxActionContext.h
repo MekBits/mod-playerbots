@@ -9,6 +9,7 @@
 
 #include "Action.h"
 #include "NamedObjectContext.h"
+#include "Naxx40Horsemen.h"
 #include "NaxxActions.h"
 
 class RaidNaxxActionContext : public NamedObjectContext<Action>
@@ -34,6 +35,9 @@ public:
 
         creators["four horsemen attract alternatively"] = &RaidNaxxActionContext::four_horsemen_attract_alternatively;
         creators["four horsemen attack in order"] = &RaidNaxxActionContext::four_horsemen_attack_in_order;
+        creators["naxx40 horsemen tank"] = &RaidNaxxActionContext::naxx40_horsemen_tank;
+        creators["naxx40 horsemen target"] = &RaidNaxxActionContext::naxx40_horsemen_target;
+        creators["naxx40 horsemen position"] = &RaidNaxxActionContext::naxx40_horsemen_position;
 
         creators["sapphiron ground position"] = &RaidNaxxActionContext::sapphiron_ground_position;
         creators["sapphiron flight position"] = &RaidNaxxActionContext::sapphiron_flight_position;
@@ -73,6 +77,9 @@ private:
     }
     static Action* four_horsemen_attract_alternatively(PlayerbotAI* botAI) { return new FourHorsemenAttractAlternativelyAction(botAI); }
     static Action* four_horsemen_attack_in_order(PlayerbotAI* botAI) { return new FourHorsemenAttackInOrderAction(botAI); }
+    static Action* naxx40_horsemen_tank(PlayerbotAI* botAI) { return new Naxx40HorsemenTankAction(botAI); }
+    static Action* naxx40_horsemen_target(PlayerbotAI* botAI) { return new Naxx40HorsemenTargetAction(botAI); }
+    static Action* naxx40_horsemen_position(PlayerbotAI* botAI) { return new Naxx40HorsemenPositionAction(botAI); }
     // static Action* sapphiron_ground_main_tank_position(PlayerbotAI* botAI) { return new
     // SapphironGroundMainTankPositionAction(botAI); }
     static Action* sapphiron_ground_position(PlayerbotAI* botAI) { return new SapphironGroundPositionAction(botAI); }

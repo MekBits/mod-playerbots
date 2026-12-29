@@ -14,6 +14,7 @@
 #include "HunterActions.h"
 #include "MageActions.h"
 #include "MovementActions.h"
+#include "Naxx40Horsemen.h"
 #include "NaxxActions.h"
 #include "NaxxSpellIds.h"
 #include "PaladinActions.h"
@@ -248,7 +249,7 @@ float AnubrekhanGenericMultiplier::GetValue(Action* action)
 float FourHorsemenGenericMultiplier::GetValue(Action* action)
 {
     Unit* boss = AI_VALUE2(Unit*, "find target", "sir zeliek");
-    if (!boss)
+    if (!boss || Naxx40Horsemen::Replaces(bot))
         return 1.0f;
 
     context->GetValue<bool>("neglect threat")->Set(true);
