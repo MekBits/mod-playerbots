@@ -218,6 +218,10 @@ bool SummonAction::Teleport(Player* summoner, Player* player, bool preserveAuras
                     return false;
                 }
 
+                // A tank keeps an ordered target out of sight, so it would walk back to it after the summon.
+                if (player == bot && PlayerbotAI::IsTank(bot))
+                    botAI->GetAiObjectContext()->GetValue<GuidVector>("prioritized targets")->Reset();
+
                 bool revive =
                     sPlayerbotAIConfig.ReviveBotWhenSummoned == 2 ||
                     (sPlayerbotAIConfig.ReviveBotWhenSummoned == 1 && !summoner->IsInCombat() && summoner->IsAlive());

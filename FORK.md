@@ -40,6 +40,7 @@ only if it also happens there. Like the original, this module needs the
 | `lockpick` | A rogue bot opens the locked door or chest nearest to the player | [#3163](https://github.com/mod-playerbots/mod-playerbots/pull/3163), open |
 | `tank attack` starts the attack | The tank did not walk to the target | [#3193](https://github.com/mod-playerbots/mod-playerbots/pull/3193), merged after our base |
 | A tank keeps an ordered target that terrain hides | The tank walked back and forth | Not sent |
+| `summon` makes a tank forget its ordered target | The tank walked back to it after the summon | Not sent |
 | `set behind` and `tank face` keep the distance | Each step brought the bot closer to the enemy | [#3194](https://github.com/mod-playerbots/mod-playerbots/pull/3194), open |
 
 ### Gear and skills
