@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_VANILLADUNGEONACTIONCONTEXT_H
 #define PLAYERBOTS_VANILLADUNGEONACTIONCONTEXT_H
 
+#include "BRSActionContext.h"
 #include "MaraActionContext.h"
 
 #endif

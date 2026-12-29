@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_VANILLADUNGEONTRIGGERCONTEXT_H
 #define PLAYERBOTS_VANILLADUNGEONTRIGGERCONTEXT_H
 
+#include "BRSTriggerContext.h"
 #include "MaraTriggerContext.h"
 
 #endif

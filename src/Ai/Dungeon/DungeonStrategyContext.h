@@ -10,6 +10,7 @@
 #include "ACStrategy.h"
 #include "AKStrategy.h"
 #include "ANStrategy.h"
+#include "BRSStrategy.h"
 #include "CoSStrategy.h"
 #include "DTKStrategy.h"
 #include "FoSStrategy.h"
@@ -37,7 +38,8 @@ public:
     DungeonStrategyContext() : NamedObjectContext<Strategy>(false, true)
     {
         // Vanilla
-        creators["maraudon"] = &DungeonStrategyContext::maraudon;       // Maraudon
+        creators["blackrockspire"] = &DungeonStrategyContext::blackrockspire; // Upper Blackrock Spire
+        creators["maraudon"] = &DungeonStrategyContext::maraudon;            // Maraudon
 
         // Burning Crusade
         creators["tbc-ac"] = &DungeonStrategyContext::tbc_ac;           // Auchindoun: Auchenai Crypts
@@ -66,6 +68,7 @@ public:
     }
 
 private:
+    static Strategy* blackrockspire(PlayerbotAI* botAI) { return new VanillaDungeonBlackrockSpireStrategy(botAI); }
     static Strategy* maraudon(PlayerbotAI* botAI) { return new VanillaDungeonMaraudonStrategy(botAI); }
     static Strategy* tbc_ac(PlayerbotAI* botAI) { return new TbcDungeonAuchenaiCryptsStrategy(botAI); }
     static Strategy* tbc_seth(PlayerbotAI* botAI) { return new TbcDungeonSethekkHallsStrategy(botAI); }
