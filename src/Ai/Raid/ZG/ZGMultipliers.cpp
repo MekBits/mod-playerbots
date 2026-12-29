@@ -17,6 +17,7 @@
 #include "UseItemAction.h"
 #include "WarriorActions.h"
 #include "ZGHelpers.h"
+#include <algorithm>
 #include <string>
 #include <unordered_set>
 
@@ -24,12 +25,34 @@ using namespace ZulGurubHelpers;
 
 namespace
 {
-// Totems and traps stay behind and pick their own target.
+// Totems, traps and auras keep dealing damage to whoever is in reach.
 bool StaysBehindAndAttacks(std::string const& spell)
 {
     static std::unordered_set<std::string> const spells = {
-        "searing totem", "magma totem", "fire nova totem", "explosive trap", "immolation trap"};
+        "searing totem", "magma totem", "fire nova totem", "explosive trap", "immolation trap", "immolation aura"};
     return spells.count(spell);
+}
+
+// Call of the Elements drops whatever the fire slot of the totem bar holds.
+bool CallsAttackingTotem(Player* bot)
+{
+    ActionButton const* fire = bot->GetActionButton(TOTEM_BAR_SLOT_FIRE);
+    if (!fire || fire->GetType() != ACTION_BUTTON_SPELL)
+        return false;
+
+    uint32 const totem = fire->GetAction();
+    return std::ranges::find(SEARING_TOTEM, totem) != std::end(SEARING_TOTEM) ||
+           std::ranges::find(MAGMA_TOTEM, totem) != std::end(MAGMA_TOTEM);
+}
+
+// A cast that stops another one: a held member's heal still has to be stopped.
+bool StopsACast(Action* action, SpellInfo const* info)
+{
+    // Some of them only stun, so the spell data does not tell.
+    if (dynamic_cast<CastSpellOnEnemyHealerAction*>(action))
+        return true;
+
+    return info->HasEffect(SPELL_EFFECT_INTERRUPT_CAST) || info->HasAura(SPELL_AURA_MOD_SILENCE);
 }
 
 // Damage that can reach a unit other than the one it is cast at.
@@ -85,12 +108,15 @@ float HighPriestThekalHoldTrioMultiplier::GetValueInEncounter(Action* action)
     if (spellAction && !taunt)
     {
         std::string const spell = spellAction->getSpell();
-        if (StaysBehindAndAttacks(spell))
+        if (StaysBehindAndAttacks(spell) || (spell == "call of the elements" && CallsAttackingTotem(bot)))
             return 0.0f;
 
         SpellInfo const* info = trio.low.empty()
                                     ? nullptr
                                     : sSpellMgr->GetSpellInfo(AI_VALUE2(uint32, "spell id", spell));
+        if (info && StopsACast(action, info))
+            return 1.0f;
+
         if (info && (HitsBesideTarget(spell, info) || (trio.IsLow(target) && IsDamageOverTime(info))))
             return 0.0f;
     }
