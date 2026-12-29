@@ -18,6 +18,9 @@
 </div>
 
 # Playerbots Module
+> This is the MekBits fork. [FORK.md](FORK.md) lists what is different from the
+> [original module](https://github.com/mod-playerbots/mod-playerbots) and why.
+
 `mod-playerbots` is an [AzerothCore](https://www.azerothcore.org/) module that adds player-like bots to a server. The project is based off [IKE3's Playerbots](https://github.com/ike3/mangosbot).
 
 Features include:
