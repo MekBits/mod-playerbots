@@ -788,8 +788,10 @@ bool IsAllowedDamage(Player* bot, Unit* unit)
         if (entry == Id(Aq40Npcs::NPC_CTHUN) && unit->HasAura(Id(Aq40Spells::SPELL_CARAPACE_CTHUN)))
             return false;
     }
-    // The Eye is passive through Dark Glare but still takes damage, so players keep hitting it.
-    if (IsEncounterBoss(entry) && Passive(unit) && entry != Id(Aq40Npcs::NPC_EYE_OF_CTHUN))
+    // The Eye is passive through Dark Glare but still takes damage, so players keep hitting it. Vek'lor is passive for
+    // 2 s after a teleport, then gives one unit 2000 threat, doubled by a tank's stance: his warlock casts meanwhile.
+    if (IsEncounterBoss(entry) && Passive(unit) && entry != Id(Aq40Npcs::NPC_EYE_OF_CTHUN) &&
+        !(entry == Id(Aq40Npcs::NPC_VEKLOR) && IsTwinLock(bot, bot)))
         return false;
     if (encounter == Aq40Encounter::Twins && !PlayerbotAI::IsTank(bot))
     {
@@ -2569,9 +2571,10 @@ bool GetTwinWarlockGoal(PlayerbotAI* botAI, Position& goal)
         if (GetTankFor(bot, veklor) == bot)
         {
             float distance = bot->GetExactDist2d(veklor);
-            // Cast from anywhere inside Searing Pain range and outside the bystander ring. Vek'lor often walks after
-            // the pull; chasing an exact spot would keep the warlock from casting.
-            if (distance >= TWIN_BYSTANDER_DISTANCE - 2.0f && distance <= TWIN_LOCK_MAX_DISTANCE &&
+            // Cast from anywhere inside Searing Pain range and outside Arcane Burst. Moving further out, or chasing an
+            // exact spot as Vek'lor walks, costs the casts that take him after a teleport.
+            float const nearest = bot->GetCombatReach() + veklor->GetCombatReach() + TWIN_BURST_CLEARANCE - 1.0f;
+            if (distance >= nearest && distance <= TWIN_LOCK_MAX_DISTANCE &&
                 bot->IsWithinLOSInMap(veklor))
                 return false;
             goal = Around(veklor, TWIN_LOCK_DISTANCE, veklor->GetAngle(&spot));

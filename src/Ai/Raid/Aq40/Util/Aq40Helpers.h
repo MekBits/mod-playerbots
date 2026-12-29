@@ -259,7 +259,7 @@ inline constexpr uint32 TWIN_SWAP_WINDOW_MS = 27 * IN_MILLISECONDS;
 // pull healers only save players in real danger while the tanks build threat.
 inline constexpr uint32 TWIN_OPENING_HOLD_MS = 8 * IN_MILLISECONDS;
 inline constexpr float TWIN_OPENING_HOLD_HEALTH_PCT = 60.0f;
-// Center distance the Vek'lor warlock keeps: inside Searing Pain range, outside the bystander ring.
+// Center distance the Vek'lor warlock moves to: inside Searing Pain range, outside the bystander ring.
 inline constexpr float TWIN_LOCK_DISTANCE = 26.0f;
 inline constexpr float TWIN_LOCK_MAX_DISTANCE = 35.0f;
 // Center distance everyone but Vek'lor's tank keeps from him, so that tank (at about 14 yd) is clearly the nearest
