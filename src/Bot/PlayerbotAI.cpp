@@ -44,6 +44,7 @@
 #include "RaceMgr.h"
 #include "RandomPlayerbotMgr.h"
 #include "ReactionEngine.h"
+#include "RitualSummonActions.h"
 #include "SayAction.h"
 #include "ScriptMgr.h"
 #include "ServerFacade.h"
@@ -1013,6 +1014,7 @@ void PlayerbotAI::Reset(bool full)
 
     bot->GetMotionMaster()->Clear();
     bot->CastStop();
+    AbandonRitual(this);
 
     if (full)
     {

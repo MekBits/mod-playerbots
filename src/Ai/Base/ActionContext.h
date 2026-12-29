@@ -57,6 +57,7 @@
 #include "RemoveAuraAction.h"
 #include "ResetInstancesAction.h"
 #include "RevealGatheringItemAction.h"
+#include "RitualSummonActions.h"
 #include "RpgAction.h"
 #include "RpgSubActions.h"
 #include "RtiAction.h"
@@ -88,6 +89,9 @@ public:
         creators["choose travel target"] = &ActionContext::choose_travel_target;
         creators["move to travel target"] = &ActionContext::move_to_travel_target;
         creators["move out of collision"] = &ActionContext::move_out_of_collision;
+        creators["use ritual stone"] = &ActionContext::use_ritual_stone;
+        creators["use ritual portal"] = &ActionContext::use_ritual_portal;
+        creators["hold ritual channel"] = &ActionContext::hold_ritual_channel;
         creators["move random"] = &ActionContext::move_random;
         creators["attack"] = &ActionContext::melee;
         creators["melee"] = &ActionContext::melee;
@@ -302,6 +306,9 @@ private:
     static Action* choose_travel_target(PlayerbotAI* botAI) { return new ChooseTravelTargetAction(botAI); }
     static Action* move_to_travel_target(PlayerbotAI* botAI) { return new MoveToTravelTargetAction(botAI); }
     static Action* move_out_of_collision(PlayerbotAI* botAI) { return new MoveOutOfCollisionAction(botAI); }
+    static Action* use_ritual_stone(PlayerbotAI* botAI) { return new UseRitualStoneAction(botAI); }
+    static Action* use_ritual_portal(PlayerbotAI* botAI) { return new UseRitualPortalAction(botAI); }
+    static Action* hold_ritual_channel(PlayerbotAI* botAI) { return new HoldRitualChannelAction(botAI); }
     static Action* move_random(PlayerbotAI* botAI) { return new MoveRandomAction(botAI); }
     static Action* check_values(PlayerbotAI* botAI) { return new CheckValuesAction(botAI); }
     static Action* greet(PlayerbotAI* botAI) { return new GreetAction(botAI); }
