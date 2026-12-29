@@ -53,7 +53,7 @@ only if it also happens there. Like the original, this module needs the
 | `maintenance` gives the reagents of every class spell the bot knows | The list was fixed | [#3137](https://github.com/mod-playerbots/mod-playerbots/pull/3137), merged after our base |
 | Spells taught by an item need the level and skill of the item | Bots had Cold Weather Flying too early | [#3169](https://github.com/mod-playerbots/mod-playerbots/pull/3169), open |
 | A bot keeps the effects of its talents after `init` | A bear druid became a cat | [#3197](https://github.com/mod-playerbots/mod-playerbots/pull/3197), merged after our base |
-| A druid with a cat spec deals damage below level 20 | It was treated as a tank | Not sent |
+| A druid with a cat spec deals damage before it has Cat Form | It was treated as a tank | [#3206](https://github.com/mod-playerbots/mod-playerbots/pull/3206), open |
 
 ### Classes
 
