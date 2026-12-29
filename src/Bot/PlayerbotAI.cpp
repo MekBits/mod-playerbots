@@ -1197,6 +1197,8 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
             {
                 std::string message = PlayerbotTextMgr::instance().GetBotTextOrDefault(
                     "logout_start", "I'm logging out!", {});
+                // This scope must end before LogoutPlayerBot, which deletes this PlayerbotAI.
+                ReplyScope const reply(this, true);
                 TellMaster(message);
             }
 
@@ -1206,6 +1208,7 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
         {
             std::string message = PlayerbotTextMgr::instance().GetBotTextOrDefault(
                 "bot_rndbot_no_logout", "You can't command me to logout!", {});
+            ReplyScope const reply(this, fromPlayer != bot);
             TellMaster(message);
         }
     }
@@ -1218,6 +1221,7 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
         {
             std::string message = PlayerbotTextMgr::instance().GetBotTextOrDefault(
                 "logout_cancel", "Logout cancelled!", {});
+            ReplyScope const reply(this, fromPlayer != bot);
             TellMaster(message);
         }
 
@@ -1994,6 +1998,9 @@ bool PlayerbotAI::HasTargetExclusions() const
 bool PlayerbotAI::DoSpecificAction(std::string const name, Event event, bool silent, std::string const qualifier)
 {
     std::ostringstream out;
+    // The error messages below answer the player who sent the command, as the action itself does.
+    Player* const owner = event.getOwner();
+    ReplyScope const reply(this, owner && owner != bot);
 
     for (uint8 i = 0; i < BOT_STATE_MAX; i++)
     {
@@ -3125,7 +3132,7 @@ bool PlayerbotAI::SayToChannel(std::string const& msg, ChatChannelId const& chan
 
 bool PlayerbotAI::SayToParty(std::string const& msg)
 {
-    if (!bot->GetGroup())
+    if (!bot->GetGroup() || IsSilenced())
         return false;
 
     WorldPacket data;
@@ -3142,7 +3149,7 @@ bool PlayerbotAI::SayToParty(std::string const& msg)
 
 bool PlayerbotAI::SayToRaid(std::string const& msg)
 {
-    if (!bot->GetGroup() || !bot->GetGroup()->isRaidGroup())
+    if (!bot->GetGroup() || !bot->GetGroup()->isRaidGroup() || IsSilenced())
         return false;
 
     WorldPacket data;
@@ -3159,6 +3166,9 @@ bool PlayerbotAI::SayToRaid(std::string const& msg)
 
 bool PlayerbotAI::Yell(std::string const& msg)
 {
+    if (IsSilenced())
+        return false;
+
     if (bot->GetTeamId() == TeamId::TEAM_ALLIANCE)
     {
         bot->Yell(msg, LANG_COMMON);
@@ -3173,6 +3183,9 @@ bool PlayerbotAI::Yell(std::string const& msg)
 
 bool PlayerbotAI::Say(std::string const& msg)
 {
+    if (IsSilenced())
+        return false;
+
     if (bot->GetTeamId() == TeamId::TEAM_ALLIANCE)
     {
         bot->Say(msg, LANG_COMMON);
@@ -3264,6 +3277,9 @@ bool PlayerbotAI::IsTellAllowed(PlayerbotSecurityLevel securityLevel)
     if (!master || master->IsBeingTeleported())
         return false;
 
+    if (IsSilenced())
+        return false;
+
     if (!GetSecurity()->CheckLevelFor(securityLevel, true, master))
         return false;
 
@@ -3274,6 +3290,11 @@ bool PlayerbotAI::IsTellAllowed(PlayerbotSecurityLevel securityLevel)
         return false;
 
     return true;
+}
+
+bool PlayerbotAI::IsSilenced() const
+{
+    return !_replyingToPlayer && engines[BOT_STATE_NON_COMBAT] && engines[BOT_STATE_NON_COMBAT]->SilencesChat();
 }
 
 bool PlayerbotAI::TellMaster(std::ostringstream& stream, PlayerbotSecurityLevel securityLevel)
