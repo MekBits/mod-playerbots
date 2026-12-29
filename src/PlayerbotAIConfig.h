@@ -435,6 +435,7 @@ public:
     int32 AddClassAccountPoolSize;
     bool AddClassRandomCharacter;
     int32 MaintenanceCommand;
+    bool MaintenanceAllowGroup;
     bool AltMaintenanceAttunementQs,
             AltMaintenanceBags,
             AltMaintenanceAmmo,

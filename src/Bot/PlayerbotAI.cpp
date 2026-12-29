@@ -667,7 +667,8 @@ void PlayerbotAI::HandleCommands()
 
         // The sender may have logged out or lost permission while the command waited; drop it silently.
         Player* owner = ObjectAccessor::FindPlayer(it->GetOwnerGuid());
-        if (!owner || !GetSecurity()->CheckLevelFor(it->GetRequiredLevel(), true, owner))
+        if (!owner || (!GetSecurity()->CheckLevelFor(it->GetRequiredLevel(), true, owner) &&
+                       !IsGroupMaintenance(owner, it->GetCommand())))
         {
             it = chatCommands.erase(it);
             continue;
@@ -699,8 +700,9 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const& text, Player& fr
 
     std::string filtered = text;
 
-    if (!IsAllowedCommand(filtered) && !GetSecurity()->CheckLevelFor(PlayerbotSecurityLevel::PLAYERBOT_SECURITY_INVITE,
-                                                                     type != CHAT_MSG_WHISPER, &fromPlayer))
+    if (!IsAllowedCommand(filtered) && !IsGroupMaintenance(&fromPlayer, filtered, true) &&
+        !GetSecurity()->CheckLevelFor(PlayerbotSecurityLevel::PLAYERBOT_SECURITY_INVITE, type != CHAT_MSG_WHISPER,
+                                      &fromPlayer))
         return;
 
     if (type == CHAT_MSG_ADDON)
@@ -757,7 +759,7 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const& text, Player& fr
         return;
 
     // Security gate for all commands, including "debug" (same rule as the Player* overload).
-    if (!IsAllowedCommand(filtered) &&
+    if (!IsAllowedCommand(filtered) && !IsGroupMaintenance(&fromPlayer, filtered) &&
         !GetSecurity()->CheckLevelFor(PlayerbotSecurityLevel::PLAYERBOT_SECURITY_ALLOW_ALL,
                                       type != CHAT_MSG_WHISPER, &fromPlayer))
         return;
@@ -1055,9 +1057,53 @@ bool PlayerbotAI::IsAllowedCommand(std::string const text)
     return false;
 }
 
+// Playerbots.MaintenanceAllowGroup: exactly "maintenance" from a real player in the bot's group, whoever its master
+// is, but only to a rndbot out of combat. An altbot or selfbot answers its master alone: maintenance can swap its
+// glyphs, overwrite its enchants and gems, spend its free talent points and delete its ammo.
+bool PlayerbotAI::IsGroupMaintenance(Player* from, std::string command, bool decorated)
+{
+    if (!sPlayerbotAIConfig.MaintenanceAllowGroup || !sPlayerbotAIConfig.MaintenanceCommand || !bot || !from ||
+        from == bot || !from->GetSession())
+        return false;
+
+    // Maintenance also repairs and refills the pet's health, which would be a free heal in a fight
+    if (!sRandomPlayerbotMgr.IsRandomBot(bot) || bot->IsInCombat())
+        return false;
+
+    // A battleground or arena puts the whole team in one raid, which says nothing about who the bot obeys
+    Group* group = bot->GetGroup();
+    if (!group || from->GetGroup() != group || group->isBGGroup() || group->isBFGroup() ||
+        bot->InBattleground())
+        return false;
+
+    if (!(IsRealPlayer(from) || IsSelfBot(from)) || IsOpposing(from))
+        return false;
+
+    if (decorated)
+    {
+        if (!sPlayerbotAIConfig.CommandPrefix.empty())
+        {
+            if (command.find(sPlayerbotAIConfig.CommandPrefix) != 0)
+                return false;
+
+            command = command.substr(sPlayerbotAIConfig.CommandPrefix.size());
+        }
+
+        // chatMap is still empty on the first call, so its channel prefixes are spelled out
+        if (command.size() > 3 && command[0] == '#' && command[2] == ' ' &&
+            std::string("wprag").find(command[1]) != std::string::npos)
+            command = command.substr(3);
+
+        command = chatFilter.Filter(trim(command));
+    }
+
+    return command == "maintenance";
+}
+
 void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fromPlayer)
 {
-    if (!GetSecurity()->CheckLevelFor(PLAYERBOT_SECURITY_INVITE, type != CHAT_MSG_WHISPER, fromPlayer))
+    if (!IsGroupMaintenance(fromPlayer, text, true) &&
+        !GetSecurity()->CheckLevelFor(PLAYERBOT_SECURITY_INVITE, type != CHAT_MSG_WHISPER, fromPlayer))
         return;
 
     if (type == CHAT_MSG_ADDON)
@@ -1112,7 +1158,7 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
         return;
 
     // Gate "debug" to prevent AI state leaking to INVITE-level players.
-    if (!IsAllowedCommand(filtered) &&
+    if (!IsAllowedCommand(filtered) && !IsGroupMaintenance(fromPlayer, filtered) &&
         (!GetSecurity()->CheckLevelFor(PLAYERBOT_SECURITY_ALLOW_ALL, type != CHAT_MSG_WHISPER, fromPlayer)))
         return;
 

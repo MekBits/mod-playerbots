@@ -569,6 +569,13 @@ Playerbots.ForceRebuffMarginSecs = 60
 # Default: 1 (enabled)
 Playerbots.MaintenanceCommand = 1
 
+# Let every real player in a rndbot's group or raid order it to run "maintenance", not only its master.
+# Altbots and selfbots only obey their master. Only the bare command, and never in combat,
+# battlegrounds or arenas.
+# Needs Playerbots.MaintenanceCommand = 1.
+# Default: 0 (only the master)
+Playerbots.MaintenanceAllowGroup = 0
+
 # Enable/Disable specific maintenance command functionality for altbots
 # Disable to prevent players from giving free bags, spells, skill levels, etc. to their altbots
 # Default: 1 (enabled)

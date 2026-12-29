@@ -680,6 +680,7 @@ private:
     Item* FindHighestRankPoison(bool deadly) const;
     void HandleCommands();
     void HandleCommand(uint32 type, std::string const& text, Player& fromPlayer, const uint32 lang = LANG_UNIVERSAL);
+    bool IsGroupMaintenance(Player* from, std::string command, bool decorated = false);
     inline bool IsValidUnit(Unit const* unit) const
     {
         return unit && unit->IsInWorld() && !unit->IsDuringRemoveFromWorld();
