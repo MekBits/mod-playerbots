@@ -19,6 +19,7 @@ only if it also happens there. Like the original, this module needs the
 | Instance strategies also run in the reaction engine | They did not see follow, go, summon and flee | [#3162](https://github.com/mod-playerbots/mod-playerbots/pull/3162), merged after our base |
 | Units are looked up again by GUID after a bot or player leaves | The server crashed | [#3185](https://github.com/mod-playerbots/mod-playerbots/pull/3185), open |
 | The Naxxramas boss helpers keep the GUID of the boss | The server read freed memory in a new instance | [#3186](https://github.com/mod-playerbots/mod-playerbots/pull/3186), open |
+| A lock protects the event cache of the random bots | Map threads read and filled it at the same time | Not sent |
 | A race without facial hair rows gets facial hair 0 | The server crashed at startup with a custom race | [#3153](https://github.com/mod-playerbots/mod-playerbots/pull/3153), merged after our base as a wider change |
 
 ### Hooks for other modules
