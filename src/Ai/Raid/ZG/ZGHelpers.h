@@ -70,7 +70,7 @@ struct ThekalTrio
 {
     std::vector<Unit*> above;  // standing above the floor
     std::vector<Unit*> held;   // standing at or below the floor while another is above it
-    std::vector<Unit*> low;    // standing at or below the stop line while another is above the floor
+    std::vector<Unit*> low;    // standing at or below the stop line while any member is above the floor
 
     bool IsHeld(Unit const* unit) const;
     bool IsLow(Unit const* unit) const;
