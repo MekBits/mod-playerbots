@@ -85,7 +85,7 @@ only if it also happens there. Like the original, this module needs the
 |---|---|---|
 | Zul'Gurub: a stronger hold on Thekal and his zealots | It replaces upstream's rule for the three | Not sent |
 | Zul'Gurub: Mandokir, Venoxis and Jin'do | Bots did not handle these mechanics | Not sent, except Mandokir's gaze: [#2996](https://github.com/mod-playerbots/mod-playerbots/pull/2996), merged after our base |
-| Blackwing Lair: the Wyrmguards before Ebonroc | The player pulls and the bots take stations | [#3020](https://github.com/mod-playerbots/mod-playerbots/pull/3020), open |
+| Blackwing Lair: the Wyrmguards before Ebonroc | The player pulls and the bots take stations | [#3020](https://github.com/mod-playerbots/mod-playerbots/pull/3020), merged after our base |
 | Blackwing Lair: bots hide from Chromaggus' breaths | A breath hits everyone he can see | Not sent |
 | Onyxia: bots attack the whelps in the level 60 air phase | mod-individual-progression uses another creature | Not sent |
 | Ruins of Ahn'Qiraj: Kurinnaxx, Ayamiss, Moam and Ossirian | Bots did not handle these mechanics | Not sent |
