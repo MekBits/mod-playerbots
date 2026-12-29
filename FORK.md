@@ -46,6 +46,7 @@ only if it also happens there. Like the original, this module needs the
 | Change | Why | Upstream |
 |---|---|---|
 | `Playerbots.LevelAppropriateBags` | Bots get bags that fit their level | Not sent |
+| A bot gets the new bag when its old bag is destroyed | The slot stayed empty | Not sent |
 | `maintenance` gives the reagents of every class spell the bot knows | The list was fixed | [#3137](https://github.com/mod-playerbots/mod-playerbots/pull/3137), merged after our base |
 | Spells taught by an item need the level and skill of the item | Bots had Cold Weather Flying too early | [#3169](https://github.com/mod-playerbots/mod-playerbots/pull/3169), open |
 | A bot keeps the effects of its talents after `init` | A bear druid became a cat | [#3197](https://github.com/mod-playerbots/mod-playerbots/pull/3197), merged after our base |
@@ -79,7 +80,8 @@ only if it also happens there. Like the original, this module needs the
 
 | Change | Why | Upstream |
 |---|---|---|
-| Zul'Gurub: Thekal, Mandokir, Venoxis and Jin'do | Bots did not handle these mechanics | Not sent, except Mandokir's gaze: [#2996](https://github.com/mod-playerbots/mod-playerbots/pull/2996), merged after our base |
+| Zul'Gurub: a stronger hold on Thekal and his zealots | It replaces upstream's rule for the three | Not sent |
+| Zul'Gurub: Mandokir, Venoxis and Jin'do | Bots did not handle these mechanics | Not sent, except Mandokir's gaze: [#2996](https://github.com/mod-playerbots/mod-playerbots/pull/2996), merged after our base |
 | Blackwing Lair: the Wyrmguards before Ebonroc | The player pulls and the bots take stations | [#3020](https://github.com/mod-playerbots/mod-playerbots/pull/3020), open |
 | Blackwing Lair: bots hide from Chromaggus' breaths | A breath hits everyone he can see | Not sent |
 | Onyxia: bots attack the whelps in the level 60 air phase | mod-individual-progression uses another creature | Not sent |
