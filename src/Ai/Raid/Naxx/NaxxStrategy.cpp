@@ -115,8 +115,8 @@ void RaidNaxxStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 
     triggers.push_back(new TriggerNode("naxx40 horsemen",
         {
+            NextAction("naxx40 horsemen target", ACTION_RAID + 3),
             NextAction("naxx40 horsemen tank", ACTION_RAID + 2),
-            NextAction("naxx40 horsemen target", ACTION_RAID + 2),
             NextAction("naxx40 horsemen position", ACTION_RAID + 1)
         }
     ));
