@@ -96,7 +96,7 @@ bool HeiganRangedTrigger::IsActive()
 bool RazuviousTankTrigger::IsActive()
 {
     Difficulty diff = bot->GetRaidDifficulty();
-    if (diff == RAID_DIFFICULTY_10MAN_NORMAL)
+    if (diff == RAID_DIFFICULTY_10MAN_NORMAL && !IsNaxx40(bot))
         return helper.UpdateBossAI() && PlayerbotAI::IsTank(bot);
 
     return helper.UpdateBossAI() && bot->getClass() == CLASS_PRIEST;
@@ -105,7 +105,7 @@ bool RazuviousTankTrigger::IsActive()
 bool RazuviousNontankTrigger::IsActive()
 {
     Difficulty diff = bot->GetRaidDifficulty();
-    if (diff == RAID_DIFFICULTY_10MAN_NORMAL)
+    if (diff == RAID_DIFFICULTY_10MAN_NORMAL && !IsNaxx40(bot))
         return helper.UpdateBossAI() && !(PlayerbotAI::IsTank(bot));
 
     return helper.UpdateBossAI() && !(bot->getClass() == CLASS_PRIEST);
