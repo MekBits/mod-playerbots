@@ -159,6 +159,10 @@ WsgTeamAssignment WsgTeamAssignmentValue::Calculate()
         if (!player || !player->IsInWorld() || player->GetMap() != bot->GetMap() ||
             player->GetTeamId() != bot->GetTeamId())
             continue;
+        // A random bot told to follow its player does not play a role, and does not take a slot from the team.
+        PlayerbotAI* playerAI = GET_PLAYERBOT_AI(player);
+        if (playerAI && BGTactics::IsFollowingMaster(playerAI))
+            continue;
         if (!player->GetSession() || !player->GetSession()->IsHeadless())
             continue;
         // A bot that follows its player does not take a role slot from the team.

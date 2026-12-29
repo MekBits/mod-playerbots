@@ -10,6 +10,7 @@
 #include "LastMovementValue.h"
 #include "Map.h"
 #include "MotionMaster.h"
+#include "PathGenerator.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
@@ -20,6 +21,55 @@
 
 namespace
 {
+    // Without a real path the core moves a unit on a straight spline, through walls and out over drops. A real path has
+    // a point about every 4 yd, so a longer gap anywhere, or a two point path to a far spot, is such a spline too.
+    constexpr float maxDirectDistance = 8.0f;
+
+    bool WouldMoveInStraightLine(Player* bot, float x, float y, float z)
+    {
+        PathGenerator path(bot);
+        path.CalculatePath(x, y, z);
+        Movement::PointsArray const& points = path.GetPath();
+        if ((path.GetPathType() & PATHFIND_NOPATH) ||
+            (points.size() <= 2 && bot->GetExactDist(x, y, z) > maxDirectDistance))
+            return true;
+
+        for (size_t i = 1; i < points.size(); ++i)
+            if ((points[i] - points[i - 1]).length() > maxDirectDistance)
+                return true;
+
+        return false;
+    }
+
+    // A straight part of the route that runs high above the ground: the bot would fly.
+    bool WouldFly(Player* bot, float x, float y, float z)
+    {
+        constexpr float maxAboveGround = 5.0f;
+        constexpr float sampleDistance = 2.0f;
+        constexpr float searchDistance = 500.0f;
+        PathGenerator path(bot);
+        path.CalculatePath(x, y, z);
+        Movement::PointsArray const& points = path.GetPath();
+        for (size_t i = 1; i < points.size(); ++i)
+        {
+            G3D::Vector3 const part = points[i] - points[i - 1];
+            float const length = part.length();
+            if (length <= maxDirectDistance)
+                continue;
+
+            for (float done = sampleDistance; done < length; done += sampleDistance)
+            {
+                G3D::Vector3 const point = points[i - 1] + part * (done / length);
+                float const ground = bot->GetMapHeight(point.x, point.y, point.z, true, searchDistance);
+                // No ground below: the point is inside a hill.
+                if (ground > INVALID_HEIGHT && point.z - ground > maxAboveGround)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
     Transport* GetTransportForPosTolerant(Map* map, WorldObject* ref, uint32 phaseMask, float x, float y, float z)
     {
         if (!map || !ref)
@@ -217,8 +267,46 @@ bool FollowAction::Execute(Event /*event*/)
             return false;
 
         MovementPriority priority = botAI->GetState() == BOT_STATE_COMBAT ? MovementPriority::MOVEMENT_COMBAT : MovementPriority::MOVEMENT_NORMAL;
-        moved = MoveTo(loc.GetMapId(), loc.GetPositionX(), loc.GetPositionY(), loc.GetPositionZ(), false, false, false,
-                       true, priority, true);
+        float x = loc.GetPositionX();
+        float y = loc.GetPositionY();
+        float z = loc.GetPositionZ();
+        // Other players see a straight spline in a battleground, so cut it to one step. The route is searched again
+        // from there, and a step usually has one.
+        if (bot->InBattleground() && IsMovingAllowed() && !IsDuplicateMove(x, y, z) &&
+            !IsWaitingForLastMove(priority))
+        {
+            float const distance = bot->GetExactDist(x, y, z);
+            bool refused = false;
+            if (distance > sPlayerbotAIConfig.SpellDistance && WouldMoveInStraightLine(bot, x, y, z))
+            {
+                float const fraction = sPlayerbotAIConfig.SpellDistance / distance;
+                x = bot->GetPositionX() + (x - bot->GetPositionX()) * fraction;
+                y = bot->GetPositionY() + (y - bot->GetPositionY()) * fraction;
+                z = bot->GetPositionZ() + (z - bot->GetPositionZ()) * fraction;
+                float ground = INVALID_HEIGHT;
+                bot->UpdateAllowedPositionZ(x, y, z, &ground);
+                // There is no floor below a point inside a hill.
+                if (ground <= INVALID_HEIGHT)
+                    z = std::max(z, bot->GetMap()->GetGridHeight(x, y));
+
+                // Not taken: a step over 45 degrees (a cliff hop) or under a yard.
+                constexpr float minRun = 1.0f;
+                constexpr float maxSlope = 1.0f;
+                float const run = bot->GetExactDist2d(x, y);
+                refused = run < minRun || std::abs(z - bot->GetPositionZ()) > run * maxSlope;
+            }
+
+            // The formation spot is recorded as the last move, so the search repeats after it changes or MaxWaitForMove.
+            if (!bot->IsInWater() && (refused || WouldFly(bot, x, y, z)))
+            {
+                AI_VALUE(LastMovement&, "last movement")
+                    .Set(loc.GetMapId(), loc.GetPositionX(), loc.GetPositionY(), loc.GetPositionZ(),
+                         bot->GetOrientation(), 0.0f, priority);
+                return false;
+            }
+        }
+
+        moved = MoveTo(loc.GetMapId(), x, y, z, false, false, false, true, priority, true);
     }
 
     // This section has been commented out because it was forcing the pet to
