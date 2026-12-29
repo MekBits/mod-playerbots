@@ -1732,6 +1732,9 @@ void PlayerbotAI::ChangeStrategy(std::string const names, BotState type)
         return;
 
     e->ChangeStrategy(names);
+
+    if (type == BOT_STATE_COMBAT || type == BOT_STATE_NON_COMBAT)
+        SyncReactionInstanceStrategies();
 }
 
 void PlayerbotAI::ClearStrategies(BotState type)
@@ -1760,6 +1763,8 @@ void PlayerbotAI::SelectiveResetStrategies(BotState type)
 
     if (sPlayerbotAIConfig.ApplyInstanceStrategies)
         ApplyInstanceStrategies(bot->GetMapId());
+    else
+        SyncReactionInstanceStrategies();
 
     e->InitKeepCommands();
 }
@@ -1773,9 +1778,9 @@ std::vector<std::string> PlayerbotAI::GetStrategies(BotState type)
     return e->GetStrategies();
 }
 
-void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
+static std::vector<std::string> const& GetInstanceStrategies()
 {
-    static const std::vector<std::string> allInstanceStrategies =
+    static std::vector<std::string> const instanceStrategies =
     {
         "aq20", "aq40", "blacktemple", "bwl", "gruulslair", "hyjal", "icc", "karazhan", "magtheridon",
         "maraudon", "moltencore", "naxx", "onyxia", "rs", "ssc", "sunwell", "tbc-ac", "tbc-mech", "tbc-mgt",
@@ -1785,7 +1790,12 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
         "wotlk-vh", "zulaman", "zulgurub"
     };
 
-    for (std::string const& strat : allInstanceStrategies)
+    return instanceStrategies;
+}
+
+void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
+{
+    for (std::string const& strat : GetInstanceStrategies())
     {
         engines[BOT_STATE_COMBAT]->removeStrategy(strat);
         engines[BOT_STATE_NON_COMBAT]->removeStrategy(strat);
@@ -1931,10 +1941,14 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
     }
 
     if (strategyName.empty())
+    {
+        SyncReactionInstanceStrategies();
         return;
+    }
 
     engines[BOT_STATE_COMBAT]->addStrategy(strategyName);
     engines[BOT_STATE_NON_COMBAT]->addStrategy(strategyName);
+    SyncReactionInstanceStrategies();
 
     if (tellMaster && !strategyName.empty())
     {
@@ -1942,6 +1956,28 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
         out << "Added " << strategyName << " instance strategy";
         TellMasterNoFacing(out.str());
     }
+}
+
+void PlayerbotAI::SyncReactionInstanceStrategies()
+{
+    bool changed = false;
+    for (std::string const& name : GetInstanceStrategies())
+    {
+        bool const wanted = HasStrategy(name, BOT_STATE_COMBAT) || HasStrategy(name, BOT_STATE_NON_COMBAT);
+        if (wanted == reactionEngine->HasStrategy(name))
+            continue;
+
+        if (wanted)
+            reactionEngine->addStrategy(name, false);
+        else
+            reactionEngine->removeStrategy(name, false);
+
+        changed = true;
+    }
+
+    // Keeps the waiting chat commands, such as "co" or "nc" sent before a selfbot changes map.
+    if (changed)
+        reactionEngine->InitKeepCommands();
 }
 
 bool PlayerbotAI::IsInNonRaidDungeon() const
@@ -2060,6 +2096,8 @@ void PlayerbotAI::ResetStrategies(bool /*load*/)
     AiFactory::AddDefaultReactionStrategies(bot, this, reactionEngine);
     if (sPlayerbotAIConfig.ApplyInstanceStrategies)
         ApplyInstanceStrategies(bot->GetMapId());
+    else
+        SyncReactionInstanceStrategies();
 
     for (uint8 i = 0; i < BOT_STATE_MAX; i++)
         engines[i]->Init();
