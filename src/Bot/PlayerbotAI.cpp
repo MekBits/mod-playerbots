@@ -1697,6 +1697,7 @@ void PlayerbotAI::DoNextAction(bool min)
         aiObjectContext->GetValue<Unit*>("enemy player target")->Set(nullptr);
         aiObjectContext->GetValue<ObjectGuid>("pull target")->Set(ObjectGuid::Empty);
         aiObjectContext->GetValue<ObjectGuid>("pull strategy target")->Set(ObjectGuid::Empty);
+        aiObjectContext->GetValue<GuidVector>("prioritized targets")->Reset();
         aiObjectContext->GetValue<LootObject>("loot target")->Set(LootObject());
 
         // The dead engine has no battleground strategy, so its "dead" trigger cannot reset this route.

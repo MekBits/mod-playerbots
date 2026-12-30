@@ -1093,7 +1093,7 @@ namespace BlackwingLairHelpers
         return nullptr;
     }
 
-    // `attack` stores its target as prioritized and as pull target. `follow` clears the first, death the second.
+    // `attack` stores its target as prioritized and as pull target. `follow` clears the first, death both.
     Unit* GetAttackOrderTarget(PlayerbotAI* botAI)
     {
         AiObjectContext* context = botAI->GetAiObjectContext();
