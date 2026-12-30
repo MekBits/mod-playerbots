@@ -95,6 +95,7 @@ only if it also happens there. Like the original, this module needs the
 | Onyxia: bots attack the whelps in the level 60 air phase | mod-individual-progression uses another creature | Not sent |
 | Ruins of Ahn'Qiraj: Kurinnaxx, Ayamiss, Moam and Ossirian | Bots did not handle these mechanics | Not sent |
 | Temple of Ahn'Qiraj: Vek'lor's warlock tank casts while he is passive | Vek'lor went to another player after a teleport | Not sent |
+| Temple of Ahn'Qiraj: damage dealers kill the Obsidian Nullifiers one at a time | They split their damage, and a Nullifier lived long enough to stun the raid. The boss exclusions of the original in the same function never ran and are removed | Not sent |
 | Naxxramas 40: Razuvious, Gluth and Kel'Thuzad | The strategies did not know the 40-player difficulty of mod-individual-progression | Not sent |
 | Naxxramas 40: the Four Horsemen | One tank per corner with a relief, and one Horseman at a time; nobody harms a Horseman that is not theirs to fight, so none is taken at the pull | Not sent |
 

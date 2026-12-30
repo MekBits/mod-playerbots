@@ -17,11 +17,8 @@ public:
     std::string const getName() override { return "aq40"; }
     void InitTriggers(std::vector<TriggerNode*>& triggers) override;
     void InitMultipliers(std::vector<Multiplier*>& multipliers) override;
+    bool HasTargetExclusions() const override { return true; }
     void AppendTargetExclusions(GuidSet& exclusions, TargetValueExclusionType type) override;
-
-private:
-    GuidSet _exclusions;
-    uint32 _exclusionsTime = 0;
 };
 
 #endif
