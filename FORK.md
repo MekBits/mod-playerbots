@@ -14,11 +14,11 @@ only if it also happens there. Like the original, this module needs the
 | Change | Why | Upstream |
 |---|---|---|
 | Only a game master can use the bot command `cdebug` | A player could crash the server with it, and change the travel paths that all bots share | [#3204](https://github.com/mod-playerbots/mod-playerbots/pull/3204), merged after our base |
-| An event stores the sender of a command as a GUID | The server read freed memory when the sender had logged out | [#3174](https://github.com/mod-playerbots/mod-playerbots/pull/3174), open |
+| An event stores the sender of a command as a GUID | The server read freed memory when the sender had logged out | [#3174](https://github.com/mod-playerbots/mod-playerbots/pull/3174), merged after our base |
 | A strategy change keeps the chat commands that wait in the queue | The commands were lost | [#3172](https://github.com/mod-playerbots/mod-playerbots/pull/3172), open |
 | Instance strategies also run in the reaction engine | They did not see follow, go, summon and flee | [#3162](https://github.com/mod-playerbots/mod-playerbots/pull/3162), merged after our base |
-| Units are looked up again by GUID after a bot or player leaves | The server crashed | [#3185](https://github.com/mod-playerbots/mod-playerbots/pull/3185), open |
-| The Naxxramas boss helpers keep the GUID of the boss | The server read freed memory in a new instance | [#3186](https://github.com/mod-playerbots/mod-playerbots/pull/3186), open |
+| Units are looked up again by GUID after a bot or player leaves | The server crashed | [#3185](https://github.com/mod-playerbots/mod-playerbots/pull/3185), merged after our base |
+| The Naxxramas boss helpers keep the GUID of the boss | The server read freed memory in a new instance | [#3186](https://github.com/mod-playerbots/mod-playerbots/pull/3186), merged after our base |
 | A lock protects the event cache of the random bots | Map threads read and filled it at the same time | Not sent |
 | A race without facial hair rows gets facial hair 0 | The server crashed at startup with a custom race | [#3153](https://github.com/mod-playerbots/mod-playerbots/pull/3153), merged after our base as a wider change |
 | `wait for attack time` refuses a number of more than two digits | A very long number crashed the server | Not sent |
@@ -41,12 +41,12 @@ only if it also happens there. Like the original, this module needs the
 | `Playerbots.MaintenanceAllowGroup` | A player in the group can run `maintenance` on a random bot with another master | Not sent |
 | `ritual` | Bots summon the player with a meeting stone or Ritual of Summoning | [#3208](https://github.com/mod-playerbots/mod-playerbots/pull/3208), open |
 | `teleport` uses the nearest portal and keeps the strategy | Bots stopped following | [#3164](https://github.com/mod-playerbots/mod-playerbots/pull/3164), open. Goober portals: [#3207](https://github.com/mod-playerbots/mod-playerbots/pull/3207), merged after our base |
-| `lockpick` | A rogue bot opens the locked door or chest nearest to the player | [#3163](https://github.com/mod-playerbots/mod-playerbots/pull/3163), open |
+| `lockpick` | A rogue bot opens the locked door or chest nearest to the player | [#3163](https://github.com/mod-playerbots/mod-playerbots/pull/3163), merged after our base |
 | `tank attack` starts the attack | The tank did not walk to the target | [#3193](https://github.com/mod-playerbots/mod-playerbots/pull/3193), merged after our base |
 | A tank keeps an ordered target that terrain hides | The tank walked back and forth | Not sent |
 | `summon` makes a tank forget its ordered target | The tank walked back to it after the summon | Not sent |
 | A bot that dies forgets your attack order | A revived bot went back to the target on its own and pulled it again | [#3188](https://github.com/mod-playerbots/mod-playerbots/pull/3188), merged after our base |
-| `set behind` and `tank face` keep the distance | Each step brought the bot closer to the enemy | [#3194](https://github.com/mod-playerbots/mod-playerbots/pull/3194), open |
+| `set behind` and `tank face` keep the distance | Each step brought the bot closer to the enemy | [#3194](https://github.com/mod-playerbots/mod-playerbots/pull/3194), merged after our base |
 
 ### Gear and skills
 
@@ -55,7 +55,7 @@ only if it also happens there. Like the original, this module needs the
 | `Playerbots.LevelAppropriateBags` | Bots get bags that fit their level | Not sent |
 | A bot gets the new bag when its old bag is destroyed | The slot stayed empty | [#3205](https://github.com/mod-playerbots/mod-playerbots/pull/3205), open |
 | `maintenance` gives the reagents of every class spell the bot knows | The list was fixed | [#3137](https://github.com/mod-playerbots/mod-playerbots/pull/3137), merged after our base |
-| Spells taught by an item need the level and skill of the item | Bots had Cold Weather Flying too early | [#3169](https://github.com/mod-playerbots/mod-playerbots/pull/3169), open |
+| Spells taught by an item need the level and skill of the item | Bots had Cold Weather Flying too early | [#3169](https://github.com/mod-playerbots/mod-playerbots/pull/3169), merged after our base |
 | A bot keeps the effects of its talents after `init` | A bear druid became a cat | [#3197](https://github.com/mod-playerbots/mod-playerbots/pull/3197), merged after our base |
 | A druid with a cat spec deals damage before it has Cat Form | It was treated as a tank | [#3206](https://github.com/mod-playerbots/mod-playerbots/pull/3206), open |
 
@@ -63,7 +63,7 @@ only if it also happens there. Like the original, this module needs the
 
 | Change | Why | Upstream |
 |---|---|---|
-| Warriors do not repeat Battle Shout under a stronger Blessing of Might | The shout was refused each time | [#2866](https://github.com/mod-playerbots/mod-playerbots/pull/2866), open, by brighton-chi |
+| Warriors do not repeat Battle Shout under a stronger Blessing of Might | The shout was refused each time | [#2866](https://github.com/mod-playerbots/mod-playerbots/pull/2866), merged after our base, by brighton-chi |
 | Shamans share totems and place Tremor Totem against fear | Shamans placed the same totems | [#3166](https://github.com/mod-playerbots/mod-playerbots/pull/3166), open. Four creatures of mod-individual-progression are only here |
 
 ### Battlegrounds
