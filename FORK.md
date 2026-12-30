@@ -19,6 +19,7 @@ only if it also happens there. Like the original, this module needs the
 | Instance strategies also run in the reaction engine | They did not see follow, go, summon and flee | [#3162](https://github.com/mod-playerbots/mod-playerbots/pull/3162), merged after our base |
 | Units are looked up again by GUID after a bot or player leaves | The server crashed | [#3185](https://github.com/mod-playerbots/mod-playerbots/pull/3185), open |
 | The Naxxramas boss helpers keep the GUID of the boss | The server read freed memory in a new instance | [#3186](https://github.com/mod-playerbots/mod-playerbots/pull/3186), open |
+| A lock protects the event cache of the random bots | Map threads read and filled it at the same time | Not sent |
 | A race without facial hair rows gets facial hair 0 | The server crashed at startup with a custom race | [#3153](https://github.com/mod-playerbots/mod-playerbots/pull/3153), merged after our base as a wider change |
 | `wait for attack time` refuses a number of more than two digits | A very long number crashed the server | Not sent |
 | A subgroup range in `@group` stops at the last subgroup | A huge range filled the memory | Not sent |
@@ -38,11 +39,12 @@ only if it also happens there. Like the original, this module needs the
 | Strategy `silent` (`nc +silent`) | Bots answer commands but say nothing on their own | [#3171](https://github.com/mod-playerbots/mod-playerbots/pull/3171), open |
 | `Playerbots.SharedBotGuilds` | All players of the faction can log in the random bots of the listed guilds | [#2959](https://github.com/mod-playerbots/mod-playerbots/pull/2959), open |
 | `Playerbots.MaintenanceAllowGroup` | A player in the group can run `maintenance` on a random bot with another master | Not sent |
-| `ritual` | Bots summon the player with a meeting stone or Ritual of Summoning | Not sent |
-| `teleport` uses the nearest portal and keeps the strategy | Bots stopped following | [#3164](https://github.com/mod-playerbots/mod-playerbots/pull/3164), open. The spell of a goober object is only here |
+| `ritual` | Bots summon the player with a meeting stone or Ritual of Summoning | [#3208](https://github.com/mod-playerbots/mod-playerbots/pull/3208), open |
+| `teleport` uses the nearest portal and keeps the strategy | Bots stopped following | [#3164](https://github.com/mod-playerbots/mod-playerbots/pull/3164), open. Goober portals: [#3207](https://github.com/mod-playerbots/mod-playerbots/pull/3207), merged after our base |
 | `lockpick` | A rogue bot opens the locked door or chest nearest to the player | [#3163](https://github.com/mod-playerbots/mod-playerbots/pull/3163), open |
 | `tank attack` starts the attack | The tank did not walk to the target | [#3193](https://github.com/mod-playerbots/mod-playerbots/pull/3193), merged after our base |
 | A tank keeps an ordered target that terrain hides | The tank walked back and forth | Not sent |
+| `summon` makes a tank forget its ordered target | The tank walked back to it after the summon | Not sent |
 | `set behind` and `tank face` keep the distance | Each step brought the bot closer to the enemy | [#3194](https://github.com/mod-playerbots/mod-playerbots/pull/3194), open |
 
 ### Gear and skills
@@ -50,11 +52,11 @@ only if it also happens there. Like the original, this module needs the
 | Change | Why | Upstream |
 |---|---|---|
 | `Playerbots.LevelAppropriateBags` | Bots get bags that fit their level | Not sent |
-| A bot gets the new bag when its old bag is destroyed | The slot stayed empty | Not sent |
+| A bot gets the new bag when its old bag is destroyed | The slot stayed empty | [#3205](https://github.com/mod-playerbots/mod-playerbots/pull/3205), open |
 | `maintenance` gives the reagents of every class spell the bot knows | The list was fixed | [#3137](https://github.com/mod-playerbots/mod-playerbots/pull/3137), merged after our base |
 | Spells taught by an item need the level and skill of the item | Bots had Cold Weather Flying too early | [#3169](https://github.com/mod-playerbots/mod-playerbots/pull/3169), open |
 | A bot keeps the effects of its talents after `init` | A bear druid became a cat | [#3197](https://github.com/mod-playerbots/mod-playerbots/pull/3197), merged after our base |
-| A druid with a cat spec deals damage below level 20 | It was treated as a tank | Not sent |
+| A druid with a cat spec deals damage before it has Cat Form | It was treated as a tank | [#3206](https://github.com/mod-playerbots/mod-playerbots/pull/3206), open |
 
 ### Classes
 
@@ -86,7 +88,8 @@ only if it also happens there. Like the original, this module needs the
 |---|---|---|
 | Zul'Gurub: a stronger hold on Thekal and his zealots | It replaces upstream's rule for the three | Not sent |
 | Zul'Gurub: Mandokir, Venoxis and Jin'do | Bots did not handle these mechanics | Not sent, except Mandokir's gaze: [#2996](https://github.com/mod-playerbots/mod-playerbots/pull/2996), merged after our base |
-| Blackwing Lair: the Wyrmguards before Ebonroc | The player pulls and the bots take stations | [#3020](https://github.com/mod-playerbots/mod-playerbots/pull/3020), open |
+| Blackwing Lair: the Wyrmguards before Ebonroc | The player pulls and the bots take stations | [#3020](https://github.com/mod-playerbots/mod-playerbots/pull/3020), merged after our base |
+| Blackwing Lair: a human tank may hold several Wyrmguards | The damage dealers waited for the 20 s limit | Not sent |
 | Blackwing Lair: bots hide from Chromaggus' breaths | A breath hits everyone he can see | Not sent |
 | Onyxia: bots attack the whelps in the level 60 air phase | mod-individual-progression uses another creature | Not sent |
 | Ruins of Ahn'Qiraj: Kurinnaxx, Ayamiss, Moam and Ossirian | Bots did not handle these mechanics | Not sent |

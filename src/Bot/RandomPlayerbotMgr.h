@@ -179,6 +179,7 @@ public:
     void SetValue(uint32 bot, std::string const& type, uint32 value, std::string const& data = "");
     void SetValue(Player* bot, std::string const& type, uint32 value, std::string const& data = "");
     bool IsSpecPvp(uint32 bot, uint8 cls);
+    bool IsSpecCat(uint32 bot);
     void Remove(Player* bot);
     ObjectGuid GetBattleMasterGUID(Player* bot, BattlegroundTypeId bgTypeId);
     CreatureData const* GetCreatureDataByEntry(uint32 entry);
@@ -261,6 +262,7 @@ private:
     time_t _nextScheduledCountUpdate = 0;
     uint32 _rolledCountMode = 0;
     NewRpgStatistic rpgStasticTotal;
+    // The caller holds _eventCacheLock, also while it reads the result.
     CachedEvent* FindEvent(uint32 bot, std::string const& event);
     uint32 GetEventValue(uint32 bot, std::string const& event);
     std::string GetEventData(uint32 bot, std::string const& event);
@@ -301,7 +303,9 @@ private:
     std::map<uint32, std::map<uint32, std::vector<WorldLocation>>> rpgLocsCacheLevel;
     std::map<TeamId, std::map<BattlegroundTypeId, std::vector<uint32>>> BattleMastersCache;
     std::unordered_map<uint32, ObjectGuid::LowType> BattleMasterSpawnIds;
+    // Map threads read and fill it, so every access takes _eventCacheLock.
     std::unordered_map<uint32, BotEventCache> eventCache;
+    std::mutex _eventCacheLock;
     std::unordered_set<uint32> currentBots;
     uint32 playersLevel;
     // Written on the world thread, read from map threads.
