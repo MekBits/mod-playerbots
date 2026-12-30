@@ -69,7 +69,7 @@ only if it also happens there. Like the original, this module needs the
 |---|---|---|
 | `Playerbots.BattlegroundBotsFollowMaster` | A player's own bots stay with the player | [#2994](https://github.com/mod-playerbots/mod-playerbots/pull/2994), open |
 | A random bot follows on command, and no following bot rides off a cliff | It left to play the objective | Not sent |
-| A following bot takes banners and scores the flag when its master is there | It ignored them | Not sent |
+| A following bot takes banners while its player stands still, and scores the flag when its master is there | It ignored them, or stayed at a banner while the player rode on | Not sent |
 | Bots without the `bg` strategy also fill a real player's battleground | Places stayed empty | Not sent |
 
 ### Dungeons

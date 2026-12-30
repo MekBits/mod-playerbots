@@ -17,8 +17,8 @@
 
 namespace
 {
-// A bot told to follow its player drops the battleground movement. "check flag" still runs beside a flag or
-// banner, where in WSG and EY it may act on a flag up to 25 yd away.
+// A bot told to follow its player drops the battleground movement. "check flag" still runs beside a flag in WSG
+// and EY, where it may act on a flag up to 25 yd away.
 class FollowMasterMultiplier : public Multiplier
 {
 public:
@@ -29,7 +29,7 @@ public:
         if (!BGTactics::IsFollowingMaster(botAI) || !dynamic_cast<BGTactics*>(action))
             return 1.0f;
 
-        return action->getName() == "check flag" && BGTactics::IsAtBgFlag(botAI) ? 1.0f : 0.0f;
+        return action->getName() == "check flag" && BGTactics::CanTakeFlagWhileFollowing(botAI) ? 1.0f : 0.0f;
     }
 };
 

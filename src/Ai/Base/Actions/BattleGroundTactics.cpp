@@ -2147,39 +2147,36 @@ bool BGTactics::IsFollowingMaster(PlayerbotAI* botAI)
     return bg && master && master->GetBattleground() == bg;
 }
 
-bool BGTactics::IsAtBgFlag(PlayerbotAI* botAI)
+bool BGTactics::IsMasterMoving(PlayerbotAI* botAI)
 {
-    Player* player = botAI->GetBot();
-    Battleground* bg = player->GetBattleground();
-    if (!bg)
+    Unit const* mover = botAI->GetMaster();
+    if (!mover)
         return false;
 
-    for (CurrentSpellTypes type : {CURRENT_CHANNELED_SPELL, CURRENT_GENERIC_SPELL})
-    {
-        Spell* spell = player->GetCurrentSpell(type);
-        if (spell && spell->m_spellInfo && spell->m_spellInfo->Id == SPELL_CAPTURE_BANNER)
-            return true;
-    }
+    // A player in a vehicle does not move, the vehicle does, and a turret rides on another vehicle.
+    while (Unit const* vehicle = mover->GetVehicleBase())
+        mover = vehicle;
+
+    return mover->isMoving();
+}
+
+bool BGTactics::CanTakeFlagWhileFollowing(PlayerbotAI* botAI)
+{
+    Battleground* bg = botAI->GetBot()->GetBattleground();
+    if (!bg)
+        return false;
 
     std::vector<uint32> const* flagIds = nullptr;
     switch (bg->GetBgTypeID(true))
     {
-        case BATTLEGROUND_AB:
-            flagIds = &vFlagsAB;
-            break;
-        case BATTLEGROUND_AV:
-            flagIds = &vFlagsAV;
-            break;
         case BATTLEGROUND_WS:
             flagIds = &vFlagsWS;
             break;
         case BATTLEGROUND_EY:
             flagIds = &vFlagsEY;
             break;
-        case BATTLEGROUND_IC:
-            flagIds = &vFlagsIC;
-            break;
         default:
+            // Banners take a cast: "bg follow objective" takes them.
             return false;
     }
 
@@ -2188,7 +2185,10 @@ bool BGTactics::IsAtBgFlag(PlayerbotAI* botAI)
         GameObject* go = botAI->GetGameObject(guid);
         if (go && go->isSpawned() && go->GetGoState() == GO_STATE_READY &&
             std::find(flagIds->begin(), flagIds->end(), go->GetEntry()) != flagIds->end())
-            return true;
+        {
+            // The Eye of the Storm flag on its stand takes a cast, and the cast keeps the bot behind.
+            return go->GetEntry() != BG_OBJECT_FLAG2_EY_ENTRY || !IsMasterMoving(botAI);
+        }
     }
 
     return false;
@@ -4523,6 +4523,36 @@ bool BGTactics::startNewPathFree(std::vector<BattleBotPath*> const& vPaths)
     return moveToObjectiveWp(currentPath, currentPoint, reverse);
 }
 
+namespace
+{
+// Starts the cast that takes a banner or the Eye of the Storm flag from its stand.
+bool CastCaptureSpell(PlayerbotAI* botAI, GameObject* flag)
+{
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_CAPTURE_BANNER);
+    if (!spellInfo)
+        return false;
+
+    Player* bot = botAI->GetBot();
+    if (bot->IsMounted())
+        bot->RemoveAurasByType(SPELL_AURA_MOUNTED);
+
+    if (bot->IsInDisallowedMountForm())
+        bot->RemoveAurasByType(SPELL_AURA_MOD_SHAPESHIFT);
+
+    // A bot still walking into range must not be stopped short of it: atFlag asks before it gets there.
+    if (bot->isMoving() && flag->IsAtInteractDistance(bot, spellInfo))
+        bot->StopMoving();
+
+    Spell* spell = new Spell(bot, spellInfo, TRIGGERED_NONE);
+    spell->m_targets.SetGOTarget(flag);
+    if (spell->prepare(&spell->m_targets) != SPELL_CAST_OK)
+        return false;
+
+    botAI->WaitForSpellCast(spell);
+    return true;
+}
+}  // namespace
+
 /**
  * @brief Handles flag/base capturing gameplay in battlegrounds
  *
@@ -4817,24 +4847,7 @@ bool BGTactics::atFlag(std::vector<BattleBotPath*> const& vPaths, std::vector<ui
                                   go->GetPositionY() + (urand(0, 1) ? -moveDist : moveDist), go->GetPositionZ());
                 }
 
-                // Dismount before capturing
-                if (bot->IsMounted())
-                    bot->RemoveAurasByType(SPELL_AURA_MOUNTED);
-
-                if (bot->IsInDisallowedMountForm())
-                    bot->RemoveAurasByType(SPELL_AURA_MOD_SHAPESHIFT);
-
-                // Cast the capture spell
-                SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_CAPTURE_BANNER);
-                if (!spellInfo)
-                    return false;
-
-                Spell* spell = new Spell(bot, spellInfo, TRIGGERED_NONE);
-                spell->m_targets.SetGOTarget(go);
-                spell->prepare(&spell->m_targets);
-
-                botAI->WaitForSpellCast(spell);
-
+                CastCaptureSpell(botAI, go);
                 resetObjective();
                 return true;
             }
@@ -4913,17 +4926,7 @@ bool BGTactics::atFlag(std::vector<BattleBotPath*> const& vPaths, std::vector<ui
                             }
                         }
 
-                        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(SPELL_CAPTURE_BANNER);
-                        if (!spellInfo)
-                            return false;
-
-                        Spell* spell = new Spell(bot, spellInfo, TRIGGERED_NONE);
-                        spell->m_targets.SetGOTarget(go);
-
-                        bot->StopMoving();
-                        spell->prepare(&spell->m_targets);
-
-                        botAI->WaitForSpellCast(spell);
+                        CastCaptureSpell(botAI, go);
                         resetObjective();
                         return true;
                     }
@@ -5467,11 +5470,11 @@ bool ArenaTactics::moveToCenter(Battleground* bg)
 
 bool BgFollowObjectiveAction::isUseful()
 {
-    if (!bot->IsAlive() || !botAI->HasGameClientMaster() || !botAI->HasStrategy("follow", BOT_STATE_NON_COMBAT))
+    if (!bot->IsAlive() || !BGTactics::IsFollowingMaster(botAI))
         return false;
 
     Battleground* bg = bot->GetBattleground();
-    if (!bg || bg->GetStatus() != STATUS_IN_PROGRESS || botAI->GetMaster()->GetBattleground() != bg)
+    if (bg->GetStatus() != STATUS_IN_PROGRESS)
         return false;
 
     BattlegroundTypeId const bgType = bg->GetBgTypeID(true);
@@ -5504,12 +5507,8 @@ bool BgFollowObjectiveAction::TakeBanner(std::vector<uint32> const& banners)
     if (bot->IsInCombat() || bot->GetVehicle() || !master)
         return false;
 
-    // The cast takes 8 s: a bot must not stay behind while its player rides past. A player in a vehicle does not
-    // move, the vehicle does, and a turret rides on another vehicle.
-    Unit const* mover = master;
-    while (Unit const* vehicle = mover->GetVehicleBase())
-        mover = vehicle;
-    if (mover->isMoving())
+    // The cast takes 8 s: a bot must not stay behind while its player rides past.
+    if (BGTactics::IsMasterMoving(botAI))
         return false;
 
     static constexpr float masterBannerRange = 20.0f;
@@ -5569,22 +5568,7 @@ bool BgFollowObjectiveAction::TakeBanner(std::vector<uint32> const& banners)
                       banner->GetPositionY() + offset * std::sin(angle), banner->GetPositionZ());
     }
 
-    if (bot->IsMounted())
-        bot->RemoveAurasByType(SPELL_AURA_MOUNTED);
-
-    if (bot->IsInDisallowedMountForm())
-        bot->RemoveAurasByType(SPELL_AURA_MOD_SHAPESHIFT);
-
-    if (bot->isMoving())
-        bot->StopMoving();
-
-    Spell* spell = new Spell(bot, spellInfo, TRIGGERED_NONE);
-    spell->m_targets.SetGOTarget(banner);
-    if (spell->prepare(&spell->m_targets) != SPELL_CAST_OK)
-        return false;
-
-    botAI->WaitForSpellCast(spell);
-    return true;
+    return CastCaptureSpell(botAI, banner);
 }
 
 // The start platform in Eye of the Storm has no route to the ground: players jump down.
