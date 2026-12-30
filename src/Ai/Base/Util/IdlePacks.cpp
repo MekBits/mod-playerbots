@@ -10,6 +10,7 @@
 
 #include "CharmInfo.h"
 #include "Creature.h"
+#include "CreatureAI.h"
 #include "GameObject.h"
 #include "GridNotifiers.h"
 #include "Group.h"
@@ -526,6 +527,17 @@ bool MustHold(PlayerbotAI* botAI, Guardian* pet, IdlePacksState const& state)
     return IsRouteCut(botAI, pet, goal, PetStandOff(pet, goal));
 }
 
+// PetAI sends a released pet at the owner's next hit only, which with damage over time can be seconds away. A target the
+// owner has no threat on is left alone: the bot may be holding its damage for the tank.
+void ResumeAttack(PlayerbotAI* botAI, Guardian* pet)
+{
+    Player* bot = botAI->GetBot();
+    Unit* target = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
+    if (target && pet->AI() && !pet->GetVictim() && bot->IsValidAttackTarget(target) &&
+        target->GetThreatMgr().GetThreat(bot) > 0.0f)
+        pet->AI()->AttackStart(target);
+}
+
 // A held minion that is not passive was given a stance by a player or by "set pet stance": that one stays. So does a
 // passive one: the order writes the player's stance too, the hold does not.
 void ForgetChangedPets(Player* bot, std::vector<EncounterHelpers::SavedMinionStance>& held)
@@ -845,5 +857,8 @@ void IdlePacks::GuardPet(PlayerbotAI* botAI)
         }
     }
     else if (!state.heldPets.empty() && EncounterHelpers::SetMinionStancesForHold(bot, false, state.heldPets))
+    {
+        ResumeAttack(botAI, pet);
         LOG_DEBUG("playerbots", "idle pack: released the pet of {}", bot->GetName());
+    }
 }
