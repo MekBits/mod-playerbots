@@ -25,6 +25,13 @@ public:
     bool IsActive() override;
 };
 
+class McGarrFireswornStrayedTrigger : public Trigger
+{
+public:
+    McGarrFireswornStrayedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "mc garr firesworn strayed") {}
+    bool IsActive() override;
+};
+
 class McShazzrahRangedTrigger : public Trigger
 {
 public:

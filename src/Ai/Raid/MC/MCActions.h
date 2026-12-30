@@ -28,6 +28,14 @@ public:
     bool Execute(Event event) override;
 };
 
+class McReturnFireswornToGarrAction : public MovementAction
+{
+public:
+    McReturnFireswornToGarrAction(PlayerbotAI* botAI, std::string const name = "mc return firesworn to garr")
+        : MovementAction(botAI, name) {}
+    bool Execute(Event event) override;
+};
+
 class McShazzrahMoveAwayAction : public MovementAction
 {
 public:

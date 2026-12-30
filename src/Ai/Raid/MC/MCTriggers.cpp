@@ -24,6 +24,24 @@ bool McBaronGeddonInfernoTrigger::IsActive()
     return false;
 }
 
+bool McGarrFireswornStrayedTrigger::IsActive()
+{
+    if (!PlayerbotAI::IsTank(bot))
+        return false;
+
+    Unit* garr = AI_VALUE2(Unit*, "find target", "garr");
+    if (!garr)
+        return false;
+
+    for (Unit const* attacker : bot->getAttackers())
+    {
+        if (attacker->GetEntry() == NPC_FIRESWORN && attacker->GetDistance(garr) > FIRESWORN_LEASH_DISTANCE)
+            return true;
+    }
+
+    return false;
+}
+
 bool McShazzrahRangedTrigger::IsActive()
 {
     // Only fire inside Arcane Explosion range. The move-away action no-ops

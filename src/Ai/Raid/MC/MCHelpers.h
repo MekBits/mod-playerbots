@@ -13,6 +13,9 @@ namespace MoltenCoreHelpers
 {
 enum MoltenCoreNPCs
 {
+    // Garr
+    NPC_FIRESWORN = 12099,
+
     // Golemagg
     NPC_CORE_RAGER = 11672,
 
@@ -41,6 +44,10 @@ enum MoltenCoreSpells
 
 constexpr uint32 MAGMA_SPLASH_BACK_OFF_STACKS = 20;
 constexpr float MAGMA_SPLASH_BACK_OFF_DISTANCE = 12.0f;
+
+// Separation Anxiety enrages a Firesworn more than 40 yards from Garr
+constexpr float FIRESWORN_LEASH_DISTANCE = 30.0f;
+constexpr float FIRESWORN_TANK_DISTANCE = 10.0f;
 
 // Shazzrah's Arcane Explosion radius
 constexpr float ARCANE_EXPLOSION_DISTANCE = 26.0f;

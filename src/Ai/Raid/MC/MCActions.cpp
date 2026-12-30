@@ -48,6 +48,16 @@ bool McMoveFromBaronGeddonAction::Execute(Event /*event*/)
     return false;
 }
 
+bool McReturnFireswornToGarrAction::Execute(Event /*event*/)
+{
+    // The Firesworn follows its tank.
+    Unit* garr = AI_VALUE2(Unit*, "find target", "garr");
+    if (!garr || bot->GetDistance(garr) <= FIRESWORN_TANK_DISTANCE)
+        return false;
+
+    return MoveTo(garr, FIRESWORN_TANK_DISTANCE, MovementPriority::MOVEMENT_COMBAT);
+}
+
 bool McShazzrahMoveAwayAction::Execute(Event /*event*/)
 {
     if (Unit* boss = AI_VALUE2(Unit*, "find target", "shazzrah"))
