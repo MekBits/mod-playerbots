@@ -829,6 +829,22 @@ bool MovementAction::ReachCombatTo(Unit* target, float distance, bool avoidIdleP
     if (bot->GetExactDist(tx, ty, tz) <= distance)
         return false;
 
+    // A tank walks round a pack to a loose mob when the direct route is cut.
+    Movement::PointsArray detour;
+    if (avoidIdlePacks && IdlePacks::NextDetourLeg(botAI, target, detour))
+    {
+        if (detour.empty())
+            return false;
+
+        G3D::Vector3 const& end = detour.back();
+        bool const walking = MoveTo(target->GetMapId(), end.x, end.y, end.z, false, false, false, false,
+                                    MovementPriority::MOVEMENT_COMBAT, true);
+        if (walking)
+            IdlePacks::NoteLeg(botAI, target, detour);
+
+        return walking;
+    }
+
     PathGenerator path(bot);
     path.CalculatePath(tx, ty, tz, false);
     PathType type = path.GetPathType();
@@ -1530,7 +1546,7 @@ void MovementAction::ClearIdleState()
     context->GetValue<PositionMap&>("position")->Get()["random"].Reset();
 }
 
-bool MovementAction::MoveAway(Unit* target, float distance, bool backwards)
+bool MovementAction::MoveAway(Unit* target, float distance, bool backwards, bool avoidIdlePacks)
 {
     if (!target)
     {
@@ -1553,7 +1569,8 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards)
             dz = bot->GetPositionZ();
             exact = false;
         }
-        if (MoveTo(target->GetMapId(), dx, dy, dz, false, false, true, exact, MovementPriority::MOVEMENT_COMBAT, false,
+        if ((!avoidIdlePacks || IdlePacks::IsStepSafe(botAI, target, dx, dy, dz)) &&
+            MoveTo(target->GetMapId(), dx, dy, dz, false, false, true, exact, MovementPriority::MOVEMENT_COMBAT, false,
                    backwards))
         {
             return true;
@@ -1576,7 +1593,8 @@ bool MovementAction::MoveAway(Unit* target, float distance, bool backwards)
             dz = bot->GetPositionZ();
             exact = false;
         }
-        if (MoveTo(target->GetMapId(), dx, dy, dz, false, false, true, exact, MovementPriority::MOVEMENT_COMBAT, false,
+        if ((!avoidIdlePacks || IdlePacks::IsStepSafe(botAI, target, dx, dy, dz)) &&
+            MoveTo(target->GetMapId(), dx, dy, dz, false, false, true, exact, MovementPriority::MOVEMENT_COMBAT, false,
                    backwards))
         {
             return true;
@@ -1867,7 +1885,7 @@ void MovementAction::DoMovePoint(Unit* unit, float x, float y, float z, bool gen
 
 bool FleeAction::Execute(Event /*event*/)
 {
-    return MoveAway(AI_VALUE(Unit*, "current target"), sPlayerbotAIConfig.FleeDistance, true);
+    return MoveAway(AI_VALUE(Unit*, "current target"), sPlayerbotAIConfig.FleeDistance, true, true);
 }
 
 bool FleeAction::isUseful()
@@ -2776,6 +2794,17 @@ bool MoveToLootAction::Execute(Event /*event*/)
     WorldObject* target = loot.GetWorldObject(bot);
     if (!target)
         return false;
+
+    // A patrol came over the way: stop, and let the next pick choose other loot.
+    if (IdlePacks::IsLootBlocked(botAI, target))
+    {
+        bot->GetMotionMaster()->Clear(false);
+        bot->StopMoving();
+        AI_VALUE(LastMovement&, "last movement").clear();
+        context->GetValue<LootObject>("loot target")->Set(LootObject());
+        lootWatchGuid.Clear();
+        return false;
+    }
 
     float const distance = bot->GetDistance(target);
     uint32 const nowMs = getMSTime();

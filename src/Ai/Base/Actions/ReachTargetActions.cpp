@@ -14,7 +14,7 @@
 bool ReachTargetAction::Execute(Event /*event*/)
 {
     Unit* target = AI_VALUE(Unit*, GetTargetName());
-    // Only the approach to the bot's own target keeps out of idle packs, not one that a player ordered.
+    // Only the approach to the bot's own target keeps out of idle packs, not one to an ordered target.
     bool const avoidIdlePacks = GetTargetName() == "current target" && !IdlePacks::IsOrdered(botAI, target);
     return ReachCombatTo(target, distance, avoidIdlePacks);
 }
@@ -53,7 +53,7 @@ bool CastReachTargetSpellAction::isUseful()
                                                         (distance + sPlayerbotAIConfig.ContactDistance)))
         return false;
 
-    // A charge runs in a straight line; it does not run into an idle pack unless a player ordered the target.
+    // A charge runs in a straight line; it does not run into an idle pack unless the target is ordered.
     Unit* target = AI_VALUE(Unit*, "current target");
     return !target || IdlePacks::IsOrdered(botAI, target) || !IdlePacks::PullsOnLine(botAI, target, getSpell());
 }

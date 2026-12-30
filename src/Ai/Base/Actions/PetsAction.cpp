@@ -8,6 +8,7 @@
 #include "CharmInfo.h"
 #include "Creature.h"
 #include "CreatureAI.h"
+#include "IdlePacks.h"
 #include "Pet.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
@@ -287,6 +288,7 @@ bool PetsAction::Execute(Event event)
             return false;
         }
 
+        IdlePacks::NotePetOrder(botAI, targetUnit);
         bool didAttack = false;
         // For each controlled pet/guardian, command them to attack the selected target.
         for (Creature* petCreature : targets)

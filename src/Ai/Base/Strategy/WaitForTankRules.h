@@ -16,6 +16,7 @@
 #include <memory>
 #include <mutex>
 #include <string_view>
+#include <utility>
 
 // When a bot may start to do damage in a trash fight. The header has no engine types, so a test builds it alone.
 namespace WaitForTank
@@ -96,9 +97,32 @@ inline bool IsFighterSummon(std::string_view spell)
            spell == "summon water elemental";
 }
 
+// The map's instance strategy handles this boss itself, so the wait stays off for it. Entry 0 stands for an encounter
+// whose boss is not seen yet: a release lasts the whole fight, so only a strategy that handles every boss may say yes.
+inline bool HasOwnTactic(std::string_view strategy, uint32_t entry)
+{
+    // The vanilla strategies that leave some of their bosses to the default rules; any other handles all of its.
+    static constexpr std::string_view PARTIAL[] = {"maraudon", "blackrockspire", "zulgurub", "aq20", "moltencore"};
+    static constexpr std::pair<std::string_view, uint32_t> OWN[] = {
+        {"blackrockspire", 10363},
+        {"zulgurub", 11382}, {"zulgurub", 11380}, {"zulgurub", 14834},
+        {"zulgurub", 14509}, {"zulgurub", 11347}, {"zulgurub", 11348},
+        {"aq20", 15348}, {"aq20", 15340}, {"aq20", 15369}, {"aq20", 15339},
+        {"moltencore", 12057}, {"moltencore", 12056}, {"moltencore", 12264}, {"moltencore", 11988},
+        {"moltencore", 12018}};
+
+    if (strategy.empty())
+        return false;
+
+    if (std::find(std::begin(PARTIAL), std::end(PARTIAL), strategy) == std::end(PARTIAL))
+        return true;
+
+    return std::find(std::begin(OWN), std::end(OWN), std::pair(strategy, entry)) != std::end(OWN);
+}
+
 struct Facts
 {
-    bool applies = true;         // an instance, a group, no clear running, no boss
+    bool applies = true;         // an instance, a group, no clear running, no boss with its own tactic
     bool fight = false;          // a group member is in combat
     bool orderOnIdle = false;    // the bot has a target that is not in combat
     bool ownVictim = false;      // a mob has the bot as its victim
