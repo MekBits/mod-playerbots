@@ -37,6 +37,7 @@
 #include "GuildValues.h"
 #include "HasAvailableLootValue.h"
 #include "HasTotemValue.h"
+#include "IdlePacks.h"
 #include "InvalidTargetValue.h"
 #include "IsBehindValue.h"
 #include "IsFacingValue.h"
@@ -97,9 +98,7 @@
 #include "TradeValues.h"
 #include "Value.h"
 #include "WaitForAttackTimeValue.h"
-#include "TrashFightValue.h"
 #include "WaitForTankStrategy.h"
-#include "IdlePacks.h"
 #include "WsgRouteState.h"
 
 class PlayerbotAI;
@@ -127,6 +126,8 @@ public:
         creators["nearest enemy players"] = &ValueContext::nearest_enemy_players;
         creators["possible targets"] = &ValueContext::possible_targets;
         creators["possible targets no los"] = &ValueContext::possible_targets_no_los;
+        creators["trash fight"] = &ValueContext::trash_fight;
+        creators["idle packs"] = &ValueContext::idle_packs;
         creators["possible triggers"] = &ValueContext::possible_triggers;
         creators["possible adds"] = &ValueContext::possible_adds;
         creators["prioritized targets"] = &ValueContext::prioritized_targets;
@@ -331,9 +332,7 @@ public:
         creators["boss target"] = &ValueContext::boss_target;
         creators["nearest triggers"] = &ValueContext::nearest_triggers;
         creators["neglect threat"] = &ValueContext::neglect_threat;
-        creators["trash fight"] = &ValueContext::trash_fight;
         creators["wait for tank"] = &ValueContext::wait_for_tank;
-        creators["idle packs"] = &ValueContext::idle_packs;
         creators["estimated lifetime"] = &ValueContext::expected_lifetime;
         creators["estimated group dps"] = &ValueContext::expected_group_dps;
         creators["area debuff"] = &ValueContext::area_debuff;
@@ -453,6 +452,11 @@ private:
     static UntypedValue* new_rpg_quest_giver(PlayerbotAI* botAI) { return new NewRpgQuestGiverValue(botAI); }
     static UntypedValue* possible_targets(PlayerbotAI* botAI) { return new PossibleTargetsValue(botAI); }
     static UntypedValue* possible_triggers(PlayerbotAI* botAI) { return new PossibleTriggersValue(botAI); }
+    static UntypedValue* trash_fight(PlayerbotAI* botAI) { return new TrashFightValue(botAI); }
+    static UntypedValue* idle_packs(PlayerbotAI* botAI)
+    {
+        return new ManualSetValue<IdlePacksState>(botAI, IdlePacksState(), "idle packs");
+    }
     static UntypedValue* possible_targets_no_los(PlayerbotAI* botAI)
     {
         return new PossibleTargetsValue(botAI, "possible targets", sPlayerbotAIConfig.SightDistance, true);
@@ -601,12 +605,7 @@ private:
     static UntypedValue* boss_target(PlayerbotAI* botAI) { return new BossTargetValue(botAI); }
     static UntypedValue* nearest_triggers(PlayerbotAI* botAI) { return new NearestTriggersValue(botAI); }
     static UntypedValue* neglect_threat(PlayerbotAI* botAI) { return new NeglectThreatResetValue(botAI); }
-    static UntypedValue* trash_fight(PlayerbotAI* botAI) { return new TrashFightValue(botAI); }
     static UntypedValue* wait_for_tank(PlayerbotAI* botAI) { return new WaitForTankValue(botAI); }
-    static UntypedValue* idle_packs(PlayerbotAI* botAI)
-    {
-        return new ManualSetValue<IdlePacksState>(botAI, IdlePacksState(), "idle packs");
-    }
     static UntypedValue* expected_lifetime(PlayerbotAI* botAI) { return new EstimatedLifetimeValue(botAI); }
     static UntypedValue* expected_group_dps(PlayerbotAI* botAI) { return new EstimatedGroupDpsValue(botAI); }
     static UntypedValue* area_debuff(PlayerbotAI* botAI) { return new AreaDebuffValue(botAI); }

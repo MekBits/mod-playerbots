@@ -8,11 +8,13 @@
 #define PLAYERBOTS_WAITFORTANKSTRATEGY_H
 
 #include "Multiplier.h"
+#include "ObjectGuid.h"
 #include "Strategy.h"
 #include "Value.h"
 #include "WaitForTankRules.h"
 
 class PlayerbotAI;
+class Unit;
 
 // In a trash fight in an instance, damage waits until a tank has the pack. The rules are in WaitForTankRules.h.
 class WaitForTankStrategy : public Strategy
@@ -50,6 +52,7 @@ public:
     bool HoldsApproach() const { return _waiting && (_beforeFight || _tankRunning); }
 
 private:
+    bool Evaluate(Unit* target);
     bool Step(WaitForTank::Fight const& fight, WaitForTank::Facts const& facts, uint32 now);
 
     WaitForTank::Clock _clock;
@@ -57,6 +60,9 @@ private:
     bool _waiting = false;
     bool _beforeFight = false;
     bool _tankRunning = false;
+    bool _evaluated = false;
+    uint32 _tick = 0;     // the world tick of the last answer ...
+    ObjectGuid _target;   // ... and the target it was for
 };
 
 #endif

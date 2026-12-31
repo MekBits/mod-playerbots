@@ -15,10 +15,21 @@
 #include "IdlePackRules.h"
 #include "MoveSplineInitArgs.h"
 #include "ObjectGuid.h"
+#include "TrashFight.h"
+#include "Value.h"
 
 class PlayerbotAI;
 class Unit;
 class WorldObject;
+
+// The trash fight the pack check reads, at most 250 ms old. `boss` is also set by a boss as the bot's target.
+class TrashFightValue : public CalculatedValue<TrashFight>
+{
+public:
+    TrashFightValue(PlayerbotAI* botAI) : CalculatedValue<TrashFight>(botAI, "trash fight", 250) {}
+
+    TrashFight Calculate() override;
+};
 
 // State of the "idle packs" value: guids, read times and the leg of the bot's own approach. A block is never kept;
 // it is asked again each time.
@@ -43,6 +54,18 @@ struct IdlePacksState
         std::vector<IdlePackRules::Point> way;  // the points to walk, empty when none was found
     };
 
+    // The packs as one mover sees them in one world tick: the engine asks many times in a tick.
+    struct Reading
+    {
+        uint32 tick = 0;
+        ObjectGuid mover;
+        ObjectGuid late;  // a goal that fights and that the view does not have yet
+        std::vector<ObjectGuid> creatures;
+        std::vector<IdlePackRules::Reach> reaches;
+        std::vector<float> sightOffsets;
+    };
+
+    Reading reading;
     std::vector<Detour> detours;
     std::vector<ObjectGuid> creatures;  // candidates of the last search
     uint32 searched = 0;                // when it ran, 0 for never
@@ -60,8 +83,6 @@ struct IdlePacksState
 // Everything answers "safe" at once outside such a fight. The rules are in IdlePackRules.h.
 namespace IdlePacks
 {
-// The target has the group's skull or came from a player's order, which the pack check never overrules.
-bool IsOrdered(PlayerbotAI* botAI, Unit* target);
 // The target is out of the bot's reach and an idle pack cuts the route there. Not for an ordered target.
 bool IsBlocked(PlayerbotAI* botAI, Unit* target);
 // `choose` picks as it did before the pack check. The first pick that is not blocked is the answer.
@@ -78,9 +99,8 @@ void NoteLeg(PlayerbotAI* botAI, Unit* target, Movement::PointsArray const& leg)
 // Stops the bot's own approach leg when what is left of it is no longer safe: never another combat move. True when
 // it stopped. Only a point leg, never a follow.
 bool StopUnsafeLeg(PlayerbotAI* botAI, Unit* target);
-// The straight line from the bot to the target is not safe. Writes the "refused charge" line once, and only when
-// `spell` could be cast on the target now and the target is in its range.
-bool PullsOnLine(PlayerbotAI* botAI, Unit* target, std::string const& spell);
+// The straight line from the bot to the target is not safe.
+bool PullsOnLine(PlayerbotAI* botAI, Unit* target);
 // An idle pack cuts the bot's walk to a corpse, chest or node, in a fight or not.
 bool IsLootBlocked(PlayerbotAI* botAI, WorldObject* object);
 // A player's "pet attack": the pet goes to this target whatever stands in the way.

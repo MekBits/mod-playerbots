@@ -7,12 +7,10 @@
 #include "WaitForTankStrategy.h"
 
 #include <algorithm>
-#include <cmath>
 #include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
-#include <set>
 #include <tuple>
 #include <vector>
 
@@ -21,10 +19,11 @@
 #include "DKActions.h"
 #include "DruidActions.h"
 #include "EncounterHelpers.h"
+#include "GameTime.h"
 #include "GenericSpellActions.h"
 #include "Group.h"
 #include "HunterActions.h"
-#include "IdlePacks.h"
+#include "OrderedTarget.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
@@ -35,7 +34,7 @@
 #include "SpellMgr.h"
 #include "TankMember.h"
 #include "ThreatManager.h"
-#include "TrashFightValue.h"
+#include "TrashFight.h"
 #include "WarlockActions.h"
 
 namespace
@@ -110,7 +109,8 @@ bool IsInterruptOrControl(AiObjectContext* context, Action* action)
         control = control || IsControlAura(effect.ApplyAuraName);
     }
 
-    return control && !IsDamageSpell(info);
+    // A self transform such as a damage cooldown is no crowd control.
+    return control && !info->IsPositive() && !IsDamageSpell(info);
 }
 
 // Support, healing totem and escape casts that harm nobody and that GetDpsHoldValue does not let through.
@@ -161,6 +161,16 @@ float TopOtherThreat(Unit* mob, ObjectGuid mainTank)
     return top;
 }
 
+// Off for a boss that the map's strategy handles, and while a dungeon clear leads.
+bool WaitApplies(PlayerbotAI* botAI, TrashFight const& view)
+{
+    if (!view.inGroupInstance || view.clear || view.ownTactic)
+        return false;
+
+    // In an encounter whose boss nobody has seen yet, only a strategy that handles every boss takes the wait off.
+    return !view.encounter || view.boss || !WaitForTank::HasOwnTactic(botAI->GetInstanceStrategy(), 0);
+}
+
 // What the bots of one group in one instance share: the fight's clock and the group's facts.
 struct GroupWait
 {
@@ -177,17 +187,8 @@ struct GroupWait
     std::vector<ObjectGuid> tanks;
     std::vector<ObjectGuid> mobs;
     std::map<ObjectGuid, WaitForTank::Trail> trails;
-    std::set<ObjectGuid> inControl;  // mobs a tank had control of at the last read, for the debug line
 
     void Read(PlayerbotAI* botAI, Group* group, bool ownTargetInCombat, uint32 now);
-
-    // The threat behind the wait's reading of a tank's control, which only the server knows.
-    void LogControl(bool gained, ObjectGuid mob, float tankThreat, float otherThreat, uint32 now)
-    {
-        LOG_DEBUG("playerbots", "wait for tank: control {} at {} ms on {} tank {:.1f} other {:.1f}",
-                  gained ? "gained" : "lost", fight.On() ? now - fight.start : 0, mob.GetRawValue(), tankThreat,
-                  otherThreat);
-    }
 
     // True when the tank is more than 3 yd from where he was a second ago.
     bool HasMoved(Player* tank, uint32 now)
@@ -202,29 +203,31 @@ WaitForTank::Registry<std::tuple<uint32, uint32, uint32>, GroupWait> groupWaits;
 void GroupWait::Read(PlayerbotAI* botAI, Group* group, bool ownTargetInCombat, uint32 now)
 {
     Player* bot = botAI->GetBot();
-    TrashFight const view = TrashFightValue::Read(botAI, std::numeric_limits<float>::max());
+    TrashFight const view = ReadTrashFight(botAI, std::numeric_limits<float>::max());
 
     read = true;
     readAt = now;
+    bool const mobOnTank = facts.mobOnTank;
     facts = WaitForTank::Facts();
-    facts.applies = view.waits;
-    facts.fight = WaitForTank::FightOn(fight, view.mobInCombat, view.fight, ownTargetInCombat);
+    facts.applies = WaitApplies(botAI, view);
+    facts.fight = WaitForTank::FightOn(fight, !view.mobs.empty(), view.fight, ownTargetInCombat);
     mainTank = PlayerbotAI::GetMainTankGuid(group);
     mobs = view.mobs;
+
+    // A released fight only has to notice its end. What the last full read saw of the tanks stays.
+    if (facts.fight && fight.released != WaitForTank::Release::None)
+    {
+        facts.mobOnTank = mobOnTank;
+        fight.Step(facts, now);
+        return;
+    }
+
     tanks.clear();
 
     // A trail starts with the fight or an order, so a charge before the first mob is on a tank counts as running.
     bool const sample = facts.fight || (ordered && now - orderedAt < WaitForTank::LIMIT_MS);
     if (!sample)
         trails.clear();
-    if (!facts.fight)
-    {
-        // The next fight counts its age from 0 again: close what the ended one showed.
-        for (ObjectGuid const& guid : inControl)
-            LogControl(false, guid, 0.0f, 0.0f, now);
-
-        inControl.clear();
-    }
 
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
@@ -259,9 +262,6 @@ void GroupWait::Read(PlayerbotAI* botAI, Group* group, bool ownTargetInCombat, u
         if (victimTank)
             tanksWithMob[victim->GetGUID()].Add(victim->GetOrientation(), mob->GetPositionX() - victim->GetPositionX(),
                                                 mob->GetPositionY() - victim->GetPositionY(), controlled, control);
-
-        if (facts.applies && facts.fight && (control ? inControl.insert(guid).second : inControl.erase(guid) > 0))
-            LogControl(control, guid, tankThreat, otherThreat, now);
 
         if (victimPlayer && group->IsMember(victimPlayer->GetGUID()) &&
             (victimPlayer->GetHealthPct() < DANGER_HEALTH_PCT ||
@@ -337,6 +337,10 @@ float WaitForTankMultiplier::GetValue(Action* action)
     if (cast && WaitForTank::IsFighterSummon(cast->getSpell()))
         return 0.0f;
 
+    // Damage cooldowns are self buffs to the dps hold, but would run out while the bot waits.
+    if (EncounterHelpers::IsDpsCooldownAction(bot, action) && !IsInterruptOrControl(context, action))
+        return 0.0f;
+
     if (IsHarmlessCast(bot, action))
         return 1.0f;
 
@@ -353,17 +357,31 @@ float WaitForTankMultiplier::GetValue(Action* action)
 
 bool WaitForTankValue::Calculate()
 {
+    // The engine asks for every action it weighs: one answer per world tick and target is enough.
+    uint32 const tick = static_cast<uint32>(GameTime::GetGameTimeMS().count());
+    Unit* target = AI_VALUE(Unit*, "current target");
+    ObjectGuid const guid = target ? target->GetGUID() : ObjectGuid::Empty;
+    if (_evaluated && tick == _tick && guid == _target)
+        return _waiting;
+
+    _evaluated = true;
+    _tick = tick;
+    _target = guid;
+    return Evaluate(target);
+}
+
+bool WaitForTankValue::Evaluate(Unit* target)
+{
     uint32 const now = getMSTime();
     Group* group = bot->GetGroup();
     Map* map = bot->GetMap();
     if (!group || !map || !map->IsDungeon())
         return Step(WaitForTank::Fight(), WaitForTank::Facts(), now);
 
-    Unit* target = AI_VALUE(Unit*, "current target");
     Creature* mob = target ? target->ToCreature() : nullptr;
     bool const hostile = mob && mob->IsAlive() && bot->IsValidAttackTarget(mob);
     // A target left over from before is no order.
-    bool const order = hostile && !mob->IsInCombat() && IdlePacks::IsOrdered(botAI, mob);
+    bool const order = hostile && !mob->IsInCombat() && IsOrderedTarget(botAI, mob);
 
     std::shared_ptr<GroupWait> const shared =
         groupWaits.Get({map->GetId(), map->GetInstanceId(), group->GetGUID().GetCounter()}, now);
@@ -388,7 +406,7 @@ bool WaitForTankValue::Calculate()
         return Step(shared->fight, facts, now);
 
     // A tank is released until the fight ends, so one that stops being a tank mid-fight starts no new wait.
-    bool const ownTacticBoss = TrashFightValue::IsBoss(target) &&
+    bool const ownTacticBoss = IsDungeonOrWorldBoss(target) &&
                                WaitForTank::HasOwnTactic(botAI->GetInstanceStrategy(), target->GetEntry());
     facts.applies = facts.applies && !ownTacticBoss && !WaitForTank::IsTankMember(bot, shared->mainTank);
 

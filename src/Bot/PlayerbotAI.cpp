@@ -1850,6 +1850,14 @@ static std::vector<std::string> const& GetInstanceStrategies()
     return instanceStrategies;
 }
 
+std::string PlayerbotAI::GetInstanceStrategy()
+{
+    if (_instanceStrategy.empty() || !HasStrategy(_instanceStrategy, BOT_STATE_COMBAT))
+        return "";
+
+    return _instanceStrategy;
+}
+
 void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
 {
     for (std::string const& strat : GetInstanceStrategies())

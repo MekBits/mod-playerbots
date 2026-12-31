@@ -81,6 +81,7 @@ only if it also happens there. Like the original, this module needs the
 |---|---|---|
 | Bots wait for the tank in trash fights and stay out of idle packs | They took the threat or pulled the next pack | Not sent |
 | Bots also wait for the tank at bosses without their own tactic, and flight, pets, loot and a tank's way to a loose mob keep out of idle packs | Bots hit a boss before the tank held it, or pulled an idle pack | Not sent |
+| Bots that wait for the tank also hold their damage cooldowns; the wait and the pack check are separate code | Cooldowns ran out during the wait | Not sent |
 | Strategy `vanilla-runout` | Bots leave Whirlwind and Detonation in Scarlet Monastery, Blackrock Spire and Dire Maul | Not sent |
 | Strategy `blackrockspire` | The second tank keeps General Drakkisath | Not sent |
 

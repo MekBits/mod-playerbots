@@ -431,8 +431,8 @@ public:
     std::vector<std::string> GetStrategies(BotState type);
     Strategy* GetStrategy(std::string const name, BotState type);
     void ApplyInstanceStrategies(uint32 mapId, bool tellMaster = false);
-    // The map's own instance strategy, empty when it has none.
-    std::string const& GetInstanceStrategy() const { return _instanceStrategy; }
+    // The map's own instance strategy when the bot has it, else empty.
+    std::string GetInstanceStrategy();
     bool IsInNonRaidDungeon() const;
     bool HasTargetExclusions() const;
     void EvaluateHealerDpsStrategy();

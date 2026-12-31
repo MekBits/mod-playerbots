@@ -7,6 +7,7 @@
 #include "ReachTargetActions.h"
 #include "Event.h"
 #include "IdlePacks.h"
+#include "OrderedTarget.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
@@ -15,7 +16,7 @@ bool ReachTargetAction::Execute(Event /*event*/)
 {
     Unit* target = AI_VALUE(Unit*, GetTargetName());
     // Only the approach to the bot's own target keeps out of idle packs, not one to an ordered target.
-    bool const avoidIdlePacks = GetTargetName() == "current target" && !IdlePacks::IsOrdered(botAI, target);
+    bool const avoidIdlePacks = GetTargetName() == "current target" && !IsOrderedTarget(botAI, target);
     return ReachCombatTo(target, distance, avoidIdlePacks);
 }
 
@@ -55,7 +56,7 @@ bool CastReachTargetSpellAction::isUseful()
 
     // A charge runs in a straight line; it does not run into an idle pack unless the target is ordered.
     Unit* target = AI_VALUE(Unit*, "current target");
-    return !target || IdlePacks::IsOrdered(botAI, target) || !IdlePacks::PullsOnLine(botAI, target, getSpell());
+    return !target || IsOrderedTarget(botAI, target) || !IdlePacks::PullsOnLine(botAI, target);
 }
 
 ReachSpellAction::ReachSpellAction(PlayerbotAI* botAI)

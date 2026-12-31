@@ -12,23 +12,20 @@
 #include "Creature.h"
 #include "CreatureAI.h"
 #include "GameObject.h"
+#include "GameTime.h"
 #include "GridNotifiers.h"
 #include "Group.h"
 #include "IdlePackRules.h"
 #include "LastMovementValue.h"
 #include "Map.h"
 #include "MotionMaster.h"
+#include "OrderedTarget.h"
 #include "PathGenerator.h"
 #include "Pet.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
-#include "RtiTargetValue.h"
-#include "SpellAuraEffects.h"
-#include "SpellInfo.h"
-#include "SpellMgr.h"
 #include "TankMember.h"
-#include "TrashFightValue.h"
 #include "World.h"
 
 namespace
@@ -60,11 +57,15 @@ TrashFight const& View(PlayerbotAI* botAI)
     return botAI->GetAiObjectContext()->GetValue<TrashFight>("trash fight")->RefGet();
 }
 
-// An instance without a boss or a dungeon clear: the only place where the pack check runs.
+// An instance with a group and no boss, encounter or dungeon clear: the only place where the pack check runs.
 bool Applies(PlayerbotAI* botAI)
 {
     Map* map = botAI->GetBot()->GetMap();
-    return map && map->IsDungeon() && View(botAI).applies;
+    if (!map || !map->IsDungeon())
+        return false;
+
+    TrashFight const& view = View(botAI);
+    return view.inGroupInstance && !view.boss && !view.encounter && !view.clear;
 }
 
 // A target already in combat is a fight too: the view is up to 250 ms old and can say "no fight" on the first tick
@@ -120,32 +121,11 @@ struct Packs
     }
 };
 
-// Reads the idle creatures: the search runs at most once a second, their state and position are read now. A creature
-// that could attack the mover (the bot or its pet) where it stands is left out, so nobody is trapped by it, and so is
-// one the fight calls in.
-void Collect(PlayerbotAI* botAI, Unit* mover, WorldObject* goal, Packs& packs)
+// The idle creatures around the mover. A creature that could attack the mover (the bot or its pet) where it stands is
+// left out, so nobody is trapped by it, and so is one the fight calls in.
+void ReadPacks(PlayerbotAI* botAI, Unit* mover, GuidVector const& fight, IdlePacksState& state)
 {
-    IdlePacksState& state = State(botAI);
-
-    uint32 const now = getMSTime();
-    if (!state.searched || now - state.searched >= READ_MS)
-    {
-        state.searched = now;
-        state.creatures.clear();
-        for (ObjectGuid const& guid :
-             botAI->GetAiObjectContext()->GetValue<GuidVector>("possible targets no los")->Get())
-        {
-            Unit* unit = botAI->GetUnit(guid);
-            if (unit && unit->IsCreature())
-                state.creatures.push_back(guid);
-        }
-    }
-
-    // The target too: the view is up to 250 ms old and can lack it on the first tick after the pull.
-    GuidVector fight = botAI->GetAiObjectContext()->GetValue<TrashFight>("trash fight")->RefGet().mobs;
-    if (Unit* target = goal->ToUnit())
-        fight.push_back(target->GetGUID());
-
+    IdlePacksState::Reading& read = state.reading;
     Point const moverAt = At(mover);
     for (ObjectGuid const& guid : state.creatures)
     {
@@ -168,9 +148,67 @@ void Collect(PlayerbotAI* botAI, Unit* mover, WorldObject* goal, Packs& packs)
                                   [&](Point const& at) { return creature->IsWithinLOS(at.x, at.y, at.z + offset); }))
             continue;
 
+        read.creatures.push_back(guid);
+        read.reaches.push_back(reach);
+        read.sightOffsets.push_back(offset);
+    }
+}
+
+// The packs for this mover and goal. The search runs at most once a second, the creatures' state and position are read
+// once a world tick.
+void Collect(PlayerbotAI* botAI, Unit* mover, WorldObject* goal, Packs& packs)
+{
+    IdlePacksState& state = State(botAI);
+
+    uint32 const now = getMSTime();
+    if (!state.searched || now - state.searched >= READ_MS)
+    {
+        state.searched = now;
+        state.creatures.clear();
+        for (ObjectGuid const& guid :
+             botAI->GetAiObjectContext()->GetValue<GuidVector>("possible targets no los")->Get())
+        {
+            Unit* unit = botAI->GetUnit(guid);
+            if (unit && unit->IsCreature())
+                state.creatures.push_back(guid);
+        }
+
+        state.reading = IdlePacksState::Reading();
+    }
+
+    // The target too: the view is up to 250 ms old and can lack it on the first tick after the pull.
+    GuidVector const& seen = View(botAI).mobs;
+    Unit* target = goal->ToUnit();
+    ObjectGuid late;
+    if (target && target->GetVictim() && std::find(seen.begin(), seen.end(), target->GetGUID()) == seen.end())
+        late = target->GetGUID();
+
+    IdlePacksState::Reading& read = state.reading;
+    uint32 const tick = static_cast<uint32>(GameTime::GetGameTimeMS().count());
+    if (read.tick != tick || read.mover != mover->GetGUID() || read.late != late)
+    {
+        read = IdlePacksState::Reading();
+        read.tick = tick;
+        read.mover = mover->GetGUID();
+        read.late = late;
+
+        GuidVector fight = seen;
+        if (late)
+            fight.push_back(late);
+
+        ReadPacks(botAI, mover, fight, state);
+    }
+
+    for (std::size_t i = 0; i < read.creatures.size(); ++i)
+    {
+        Unit* unit = botAI->GetUnit(read.creatures[i]);
+        Creature* creature = unit ? unit->ToCreature() : nullptr;
+        if (!creature)
+            continue;
+
         packs.creatures.push_back(creature);
-        packs.reaches.push_back(reach);
-        packs.sightOffsets.push_back(offset);
+        packs.reaches.push_back(read.reaches[i]);
+        packs.sightOffsets.push_back(read.sightOffsets[i]);
     }
 }
 
@@ -237,54 +275,6 @@ bool CanTauntNow(PlayerbotAI* botAI, Unit* target)
     }
 
     return false;
-}
-
-// An aura such as Warbringer lets the spell be cast in combat, as Spell::CheckCast reads it.
-bool AllowsCombatUse(Player* bot, SpellInfo const* info)
-{
-    for (AuraEffect const* effect : bot->GetAuraEffectsByType(SPELL_AURA_ABILITY_IGNORE_AURASTATE))
-        if (effect->GetMiscValue() == 1 && effect->IsAffectedOnSpell(info))
-            return true;
-
-    return false;
-}
-
-// The spell is known and ready, the target stands inside its range, and nothing but the pack check (or a stance change
-// that a prerequisite makes) keeps it from going off. CanCastSpell is not used: it fails a charge from Defensive Stance
-// (SPELL_FAILED_ONLY_SHAPESHIFT).
-bool CouldCastNow(PlayerbotAI* botAI, Unit* target, std::string const& spell)
-{
-    Player* bot = botAI->GetBot();
-    uint32 const spellId = botAI->GetAiObjectContext()->GetValue<uint32>("spell id", spell)->Get();
-    SpellInfo const* info = spellId && bot->HasSpell(spellId) ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
-    if (!info || bot->GetSpellHistory()->HasCooldown(spellId) ||
-        !bot->IsWithinCombatRange(target, bot->GetSpellMaxRangeForTarget(target, info)) ||
-        bot->GetExactDist(target) < bot->GetSpellMinRangeForTarget(target, info))
-        return false;
-
-    Unit* oldSelection = bot->GetSelectedUnit();
-    Spell* cast = new Spell(bot, info, TRIGGERED_IGNORE_POWER_AND_REAGENT_COST);
-    cast->m_targets.SetUnitTarget(target);
-    SpellCastResult const result = cast->CheckCast(true);
-    delete cast;
-    if (oldSelection)
-        bot->SetSelection(oldSelection->GetGUID());
-
-    switch (result)
-    {
-        case SPELL_CAST_OK:
-        case SPELL_FAILED_NOT_INFRONT:
-        case SPELL_FAILED_UNIT_NOT_INFRONT:
-        case SPELL_FAILED_MOVING:
-        case SPELL_FAILED_TRY_AGAIN:
-            return true;
-        case SPELL_FAILED_NOT_SHAPESHIFT:
-        case SPELL_FAILED_ONLY_SHAPESHIFT:
-            // The stance check hides the combat check; a charge is out of combat unless an aura allows it.
-            return !(bot->IsInCombat() && !info->CanBeUsedInCombat() && !AllowsCombatUse(bot, info));
-        default:
-            return false;
-    }
 }
 
 // The route to the goal, as ReachCombatTo walks it but the whole way, cut where an idle pack cuts it. No path is
@@ -515,7 +505,7 @@ bool MustHold(PlayerbotAI* botAI, Guardian* pet, IdlePacksState const& state)
     if (!goal)
         goal = botAI->GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
 
-    if (!goal || !goal->IsAlive() || !InTrashFight(botAI, goal) || IdlePacks::IsOrdered(botAI, goal) ||
+    if (!goal || !goal->IsAlive() || !InTrashFight(botAI, goal) || IsOrderedTarget(botAI, goal) ||
         (state.petCommanded && goal->GetGUID() == state.commandedVictim))
         return false;
 
@@ -601,24 +591,17 @@ void CutPath(Movement::PointsArray& path, float length)
 }
 }  // namespace
 
-bool IdlePacks::IsOrdered(PlayerbotAI* botAI, Unit* target)
+TrashFight TrashFightValue::Calculate()
 {
-    if (!target)
-        return false;
-
-    // Bots pick the skull before any other target, so it is an order as much as "attack" is.
-    Group* group = botAI->GetBot()->GetGroup();
-    if (group && group->GetTargetIcon(RtiTargetValue::skullIndex) == target->GetGUID())
-        return true;
-
-    GuidVector const& ordered = botAI->GetAiObjectContext()->GetValue<GuidVector>("prioritized targets")->RefGet();
-    return std::find(ordered.begin(), ordered.end(), target->GetGUID()) != ordered.end();
+    TrashFight view = ReadTrashFight(botAI, sPlayerbotAIConfig.SightDistance);
+    view.boss = view.boss || IsDungeonOrWorldBoss(AI_VALUE(Unit*, "current target"));
+    return view;
 }
 
 // Asked in this order, the cheap tests first: a trash fight, an order, reach, the route, a taunt.
 bool IdlePacks::IsBlocked(PlayerbotAI* botAI, Unit* target)
 {
-    if (!target || !InTrashFight(botAI, target) || IsOrdered(botAI, target) || InReach(botAI, target))
+    if (!target || !InTrashFight(botAI, target) || IsOrderedTarget(botAI, target) || InReach(botAI, target))
         return false;
 
     Player* bot = botAI->GetBot();
@@ -686,7 +669,7 @@ bool IdlePacks::CutToSafe(PlayerbotAI* botAI, Unit* target, Movement::PointsArra
 bool IdlePacks::NextDetourLeg(PlayerbotAI* botAI, Unit* target, Movement::PointsArray& leg)
 {
     leg.clear();
-    if (!target || !InTrashFight(botAI, target) || IsOrdered(botAI, target))
+    if (!target || !InTrashFight(botAI, target) || IsOrderedTarget(botAI, target))
         return false;
 
     IdlePacksState::Detour* detour = ReadDetour(botAI, target);
@@ -770,23 +753,21 @@ bool IdlePacks::StopUnsafeLeg(PlayerbotAI* botAI, Unit* target)
     return true;
 }
 
-bool IdlePacks::PullsOnLine(PlayerbotAI* botAI, Unit* target, std::string const& spell)
+bool IdlePacks::PullsOnLine(PlayerbotAI* botAI, Unit* target)
 {
     IdlePacksState& state = State(botAI);
     Packs packs;
     if (InTrashFight(botAI, target))
         Collect(botAI, botAI->GetBot(), target, packs);
 
-    bool const cut = IsLineCut(botAI->GetBot(), packs, At(target));
-    if (!cut)
+    if (!IsLineCut(botAI->GetBot(), packs, At(target)))
     {
         state.refused = ObjectGuid::Empty;
         return false;
     }
 
-    // The line tells a refused charge from one that could not go off anyway; the raw guid ties it to one spawn.
-    if (sLog->ShouldLog("playerbots", LogLevel::LOG_LEVEL_DEBUG) && state.refused != target->GetGUID() &&
-        CouldCastNow(botAI, target, spell))
+    // Once per target; the raw guid ties the line to one spawn.
+    if (state.refused != target->GetGUID())
     {
         state.refused = target->GetGUID();
         LOG_DEBUG("playerbots", "idle pack: refused charge {} on {} ({})", botAI->GetBot()->GetName(),

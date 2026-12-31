@@ -146,7 +146,7 @@ struct Mob
 };
 
 // The mobs of a fight, added one by one. A controlled mob and one without a victim count neither for the hold nor
-// for the limit's guard (R2.1, R5).
+// for the limit's guard.
 struct Pack
 {
     uint32_t counted = 0;
@@ -178,7 +178,7 @@ inline bool HasControl(bool keepsUp, float tankThreat, float otherThreat)
     return keepsUp && tankThreat > 0.0f && tankThreat >= CONTROL_LEAD * otherThreat;
 }
 
-// One tank and the mobs that have him as victim. He runs (R2.3) when he has moved and one of them, neither crowd
+// One tank and the mobs that have him as victim. He runs when he has moved and one of them, neither crowd
 // controlled nor in his control, is outside his front half-circle: what the core's HasInArc(M_PI) reads.
 struct TankRun
 {
@@ -318,7 +318,7 @@ struct Clock
     Release released = Release::None;
 };
 
-// The fight starts with the first mob in combat with the group (R3) and lasts while a member is in combat, so a mob
+// The fight starts with the first mob in combat with the group and lasts while a member is in combat, so a mob
 // missing from one read of the list does not end it and restart the clock.
 inline bool FightOn(Fight const& fight, bool mobInCombat, bool memberInCombat, bool ownTargetInCombat)
 {
