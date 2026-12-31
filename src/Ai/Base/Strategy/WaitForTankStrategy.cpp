@@ -24,6 +24,7 @@
 #include "GenericSpellActions.h"
 #include "Group.h"
 #include "HunterActions.h"
+#include "IdlePacks.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
@@ -206,7 +207,7 @@ void GroupWait::Read(PlayerbotAI* botAI, Group* group, bool ownTargetInCombat, u
     read = true;
     readAt = now;
     facts = WaitForTank::Facts();
-    facts.applies = view.applies;
+    facts.applies = view.waits;
     facts.fight = WaitForTank::FightOn(fight, view.mobInCombat, view.fight, ownTargetInCombat);
     mainTank = PlayerbotAI::GetMainTankGuid(group);
     mobs = view.mobs;
@@ -361,14 +362,8 @@ bool WaitForTankValue::Calculate()
     Unit* target = AI_VALUE(Unit*, "current target");
     Creature* mob = target ? target->ToCreature() : nullptr;
     bool const hostile = mob && mob->IsAlive() && bot->IsValidAttackTarget(mob);
-    bool order = false;
-    if (hostile && !mob->IsInCombat())
-    {
-        // An order: a prioritized target or the skull. A target left over from before is not one.
-        GuidVector const& prioritized = AI_VALUE_REF(GuidVector, "prioritized targets");
-        order = std::find(prioritized.begin(), prioritized.end(), mob->GetGUID()) != prioritized.end() ||
-                group->GetTargetIcon(7) == mob->GetGUID();
-    }
+    // A target left over from before is no order.
+    bool const order = hostile && !mob->IsInCombat() && IdlePacks::IsOrdered(botAI, mob);
 
     std::shared_ptr<GroupWait> const shared =
         groupWaits.Get({map->GetId(), map->GetInstanceId(), group->GetGUID().GetCounter()}, now);
@@ -393,8 +388,9 @@ bool WaitForTankValue::Calculate()
         return Step(shared->fight, facts, now);
 
     // A tank is released until the fight ends, so one that stops being a tank mid-fight starts no new wait.
-    facts.applies = facts.applies && !TrashFightValue::IsBoss(target) &&
-                    !WaitForTank::IsTankMember(bot, shared->mainTank);
+    bool const ownTacticBoss = TrashFightValue::IsBoss(target) &&
+                               WaitForTank::HasOwnTactic(botAI->GetInstanceStrategy(), target->GetEntry());
+    facts.applies = facts.applies && !ownTacticBoss && !WaitForTank::IsTankMember(bot, shared->mainTank);
 
     for (ObjectGuid const& guid : shared->tanks)
     {
