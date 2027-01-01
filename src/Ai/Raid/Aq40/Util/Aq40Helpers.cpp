@@ -15,6 +15,7 @@
 #include "ObjectMgr.h"
 #include "PathGenerator.h"
 #include "Playerbots.h"
+#include "RtiTargetValue.h"
 #include "Spell.h"
 #include "SpellAuras.h"
 #include "SpellMgr.h"
@@ -992,6 +993,32 @@ void SwapFankrissTanks(Player* bot)
 }
 
 bool UsesAssignedTarget(Player* bot) { return !IsInEncounter(bot, Aq40Encounter::Fankriss); }
+
+// Trash
+
+Unit* GetNullifierKillTarget(PlayerbotAI* botAI)
+{
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    Unit* marked = context->GetValue<Unit*>("rti target")->Get();
+    if (marked && marked->IsInCombat())
+        return nullptr;
+
+    Group* group = botAI->GetBot()->GetGroup();
+    ObjectGuid const moon = group ? group->GetTargetIcon(RtiTargetValue::moonIndex) : ObjectGuid::Empty;
+    Unit* best = nullptr;
+    for (ObjectGuid const guid : context->GetValue<GuidVector>("attackers")->Get())
+    {
+        Unit* unit = botAI->GetUnit(guid);
+        if (!unit || unit->GetEntry() != Id(Aq40Npcs::NPC_OBSIDIAN_NULLIFIER) || !unit->IsAlive() ||
+            !unit->IsInCombat() || guid == moon)
+            continue;
+        // All bots must agree, also while both are unhurt.
+        if (!best || unit->GetHealth() < best->GetHealth() ||
+            (unit->GetHealth() == best->GetHealth() && guid < best->GetGUID()))
+            best = unit;
+    }
+    return best;
+}
 
 // Fankriss the Unyielding
 

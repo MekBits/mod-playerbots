@@ -45,6 +45,7 @@
 #include "World.h"
 #include <array>
 #include <atomic>
+#include <optional>
 #include <unordered_set>
 #include <utility>
 
@@ -1758,7 +1759,8 @@ uint32 PlayerbotFactory::InitTalentsTree(bool increment /*false*/, bool use_temp
         /// @todo: match current talent with template
         specTab = AiFactory::GetPlayerSpecTab(bot);
         /// @todo: fix cat druid hardcode
-        if (bot->getClass() == CLASS_DRUID && specTab == DRUID_TAB_FERAL && bot->GetLevel() >= 20)
+        if (bot->getClass() == CLASS_DRUID && specTab == DRUID_TAB_FERAL &&
+            (bot->GetLevel() >= 20 || AiFactory::IsCatWithoutCatForm(bot)))
         {
             bool isCat = !bot->HasAura(SPELL_DRUID_THICK_HIDE);
             if (!isCat && bot->GetLevel() == 20)
@@ -2944,35 +2946,20 @@ inline Item* StoreNewItemInInventorySlot(Player* player, uint32 newItemId, uint3
 
 void PlayerbotFactory::InitBags(bool destroyOld)
 {
-    uint32 newItemId = 51809;
+    uint32 newItemId = 51809;  // Portable Hole
     if (sPlayerbotAIConfig.LevelAppropriateBags)
     {
-        bool listHasBag = false;
-        uint32 const levelBag = GetLevelAppropriateBag(listHasBag);
-        if (!listHasBag)
+        if (std::optional<uint32> const levelBag = FindLevelAppropriateBag())
         {
-            static std::atomic<bool> logged = false;
-            if (!logged.exchange(true))
-                LOG_ERROR("playerbots",
-                          "Playerbots.LevelAppropriateBagIds contains no bag (item class 1, "
-                          "subclass 0), bots get Portable Holes");
+            if (!destroyOld)
+            {
+                if (*levelBag)
+                    UpgradeBags(*levelBag);
+                return;
+            }
+
+            newItemId = *levelBag;
         }
-        else if (!destroyOld)
-        {
-            if (levelBag)
-                UpgradeBags(levelBag);
-            return;
-        }
-        else if (!levelBag)
-        {
-            // Below the lowest bag's item level a reset leaves the bag slots empty.
-            for (uint8 slot = INVENTORY_SLOT_BAG_START; slot < INVENTORY_SLOT_BAG_END; ++slot)
-                if (bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
-                    bot->DestroyItem(INVENTORY_SLOT_BAG_0, slot, true);
-            return;
-        }
-        else
-            newItemId = levelBag;
     }
 
     for (uint8 slot = INVENTORY_SLOT_BAG_START; slot < INVENTORY_SLOT_BAG_END; ++slot)
@@ -2981,15 +2968,25 @@ void PlayerbotFactory::InitBags(bool destroyOld)
         if (old_bag && old_bag->GetTemplate()->ItemId == newItemId)
             continue;
 
+        // Below the lowest bag's item level a reset leaves the slot empty.
+        if (!newItemId)
+        {
+            if (old_bag)
+                bot->DestroyItem(INVENTORY_SLOT_BAG_0, slot, true);
+            continue;
+        }
+
         uint16 dest;
         if (!CanEquipUnseenItem(slot, dest, newItemId))
             continue;
 
-        if (old_bag && destroyOld)
-            bot->DestroyItem(INVENTORY_SLOT_BAG_0, slot, true);
+        if (old_bag)
+        {
+            if (!destroyOld)
+                continue;
 
-        if (old_bag && !destroyOld)
-            continue;
+            bot->DestroyItem(INVENTORY_SLOT_BAG_0, slot, true);
+        }
 
         bot->EquipNewItem(dest, newItemId, true);
         // if (newItem)
@@ -3000,8 +2997,9 @@ void PlayerbotFactory::InitBags(bool destroyOld)
     }
 }
 
-uint32 PlayerbotFactory::GetLevelAppropriateBag(bool& listHasBag)
+std::optional<uint32> PlayerbotFactory::FindLevelAppropriateBag()
 {
+    bool listHasBag = false;
     uint32 bestItemId = 0;
     uint32 bestSlots = 0;
     for (uint32 itemId : sPlayerbotAIConfig.LevelAppropriateBagIds)
@@ -3016,6 +3014,15 @@ uint32 PlayerbotFactory::GetLevelAppropriateBag(bool& listHasBag)
 
         bestItemId = itemId;
         bestSlots = proto->ContainerSlots;
+    }
+
+    if (!listHasBag)
+    {
+        static std::atomic<bool> logged = false;
+        if (!logged.exchange(true))
+            LOG_ERROR("playerbots", "Playerbots.LevelAppropriateBagIds contains no bag (item class 1, subclass 0), "
+                                    "bots get Portable Holes");
+        return std::nullopt;
     }
 
     return bestItemId;

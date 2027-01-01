@@ -9,7 +9,6 @@
 #include "Aq40Multipliers.h"
 #include "EncounterHelpers.h"
 #include "Playerbots.h"
-#include "Timer.h"
 
 using namespace Aq40Helpers;
 
@@ -266,26 +265,15 @@ void RaidAq40Strategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 
 void RaidAq40Strategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExclusionType type)
 {
-    Player* bot = botAI->GetBot();
-    if (type != TargetValueExclusionType::DpsTarget || !EncounterHelpers::IsEncounterInProgress(bot, AQ40_MAP_ID) ||
-        !UsesAssignedTarget(bot))
+    // Trash only: encounters have their own target rules.
+    if (type != TargetValueExclusionType::DpsTarget ||
+        EncounterHelpers::IsEncounterInProgress(botAI->GetBot(), AQ40_MAP_ID))
         return;
-    // Target selection can ask for exclusions several times per tick; reuse them within the tick.
-    uint32 const now = getMSTime();
-    if (now != _exclusionsTime)
-    {
-        _exclusionsTime = now;
-        _exclusions.clear();
-        Unit* target = GetAssignedTarget(botAI);
-        for (Creature* unit : GetUnits(bot))
-            if (unit != target || !IsAllowedDamage(bot, unit))
-                _exclusions.insert(unit->GetGUID());
-        // Not GetMembers: it drops mind-controlled members, the very ones to exclude.
-        if (Group* group = bot->GetGroup())
-            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-                if (Player* member = ref->GetSource())
-                    if (HasTrueFulfillment(member))
-                        _exclusions.insert(member->GetGUID());
-    }
-    exclusions.insert(_exclusions.begin(), _exclusions.end());
+
+    Unit* target = GetNullifierKillTarget(botAI);
+    if (!target)
+        return;
+    for (ObjectGuid const guid : botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get())
+        if (guid != target->GetGUID())
+            exclusions.insert(guid);
 }

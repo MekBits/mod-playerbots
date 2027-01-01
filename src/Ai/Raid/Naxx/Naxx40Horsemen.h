@@ -12,6 +12,7 @@
 
 #include "AiObject.h"
 #include "AttackAction.h"
+#include "EncounterHelpers.h"
 #include "MovementActions.h"
 #include "Multiplier.h"
 #include "ObjectGuid.h"
@@ -49,7 +50,13 @@ public:
     int TankCorner() const;
     int HealerCorner(Player* healer) const;
     int TargetCorner() const;
-    bool TargetPlaced() const;
+    // The Horseman is in its corner, or the pull is long over.
+    bool Placed(uint8 corner) const;
+    // The corner whose Horseman this bot is to attack, or waits to attack. -1 for none.
+    int AimCorner() const;
+    // The Horseman a tank or damage dealer may harm now. Null holds him: not this tank's to hold, or for a damage
+    // dealer not placed yet, or one melee stay out of.
+    Unit* Prey() const;
     // Holy Wrath jumps from Zeliek's tank through everyone standing close, so only ranged kill him.
     bool StaysOut() const;
 
@@ -74,7 +81,7 @@ class Naxx40HorsemenTrigger : public Trigger
 {
 public:
     explicit Naxx40HorsemenTrigger(PlayerbotAI* botAI) : Trigger(botAI, "naxx40 horsemen"), _helper(botAI) {}
-    bool IsActive() override { return _helper.Update(); }
+    bool IsActive() override;
 
 private:
     Naxx40Horsemen _helper;
@@ -100,12 +107,14 @@ public:
 
 private:
     bool Taunt(Unit* boss);
+    bool BackupTaunt(Unit* boss, Player* holder);
     bool Engage(Unit* boss);
     bool ToCorner(uint8 corner);
 
     Naxx40Horsemen _helper;
 };
 
+// Keeps a tank or damage dealer and his pets off every Horseman but the one he may harm.
 class Naxx40HorsemenTargetAction : public AttackAction
 {
 public:
@@ -114,9 +123,12 @@ public:
     {
     }
     bool Execute(Event event) override;
+    // A pet this action set passive and has not given its stance back.
+    bool HoldsPets() const { return !_petStances.empty(); }
 
 private:
     Naxx40Horsemen _helper;
+    std::vector<EncounterHelpers::SavedMinionStance> _petStances;
 };
 
 class Naxx40HorsemenPositionAction : public Naxx40HorsemenWalk<MovementAction>

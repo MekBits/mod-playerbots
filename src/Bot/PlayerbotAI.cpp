@@ -1061,9 +1061,8 @@ bool PlayerbotAI::IsAllowedCommand(std::string const text)
     return false;
 }
 
-// Playerbots.MaintenanceAllowGroup: exactly "maintenance" from a real player in the bot's group, whoever its master
-// is, but only to a rndbot out of combat. An altbot or selfbot answers its master alone: maintenance can swap its
-// glyphs, overwrite its enchants and gems, spend its free talent points and delete its ammo.
+// A real player in a rndbot's group may order "maintenance" out of combat (Playerbots.MaintenanceAllowGroup). Altbots
+// and selfbots obey their master only, because maintenance changes their glyphs, enchants, gems, talents and ammo.
 bool PlayerbotAI::IsGroupMaintenance(Player* from, std::string command, bool decorated)
 {
     if (!sPlayerbotAIConfig.MaintenanceAllowGroup || !sPlayerbotAIConfig.MaintenanceCommand || !bot || !from ||
@@ -1698,6 +1697,7 @@ void PlayerbotAI::DoNextAction(bool min)
         aiObjectContext->GetValue<Unit*>("enemy player target")->Set(nullptr);
         aiObjectContext->GetValue<ObjectGuid>("pull target")->Set(ObjectGuid::Empty);
         aiObjectContext->GetValue<ObjectGuid>("pull strategy target")->Set(ObjectGuid::Empty);
+        aiObjectContext->GetValue<GuidVector>("prioritized targets")->Reset();
         aiObjectContext->GetValue<LootObject>("loot target")->Set(LootObject());
 
         // The dead engine has no battleground strategy, so its "dead" trigger cannot reset this route.
@@ -2582,8 +2582,10 @@ bool PlayerbotAI::IsTank(Player* player, bool bySpec)
             }
             break;
         case CLASS_DRUID:
-            if (tab == DRUID_TAB_FERAL && (player->GetShapeshiftForm() == FORM_BEAR ||
-                                           player->GetShapeshiftForm() == FORM_DIREBEAR || player->HasAura(16931)))
+            if (tab == DRUID_TAB_FERAL &&
+                (player->GetShapeshiftForm() == FORM_BEAR || player->GetShapeshiftForm() == FORM_DIREBEAR ||
+                 player->HasAura(16931)) &&
+                !AiFactory::IsCatWithoutCatForm(player))
             {
                 return true;
             }

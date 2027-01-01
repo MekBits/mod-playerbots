@@ -79,9 +79,8 @@ public:
     // The crystal chosen for the raid and shared by all bots of the instance, also while its cast runs; null when none
     // is in reach.
     static GameObject* GetNearestCrystal(Unit* ossirian);
-    // The crystal this bot must walk to now, else null: Strength is on him, or his Weakness ends too soon for the walk
-    // and the cast. Until he is near it, a healer who is not his victim only follows when left behind. While the cast
-    // runs only tanks have one.
+    // Null unless Strength is on him or his Weakness ends too soon. A healer who is not his victim only follows when
+    // left behind, and during the crystal's cast only tanks have one.
     static GameObject* GetCrystalToReach(Player* bot, Unit* ossirian);
     // The raid walks to a crystal and he is not yet near it, so no pet may keep him away from it. Unlike
     // GetCrystalToReach, it holds the pets of a healer who stays behind too.

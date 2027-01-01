@@ -76,7 +76,7 @@ inline std::unordered_set<uint32> const FEAR_CASTERS = {
     39746                                      // Ruby Sanctum: Zarithrian
 };
 
-// The raid creatures above with a fear of 35 yd or more. Tremor Totem removes nothing wider than 10 yd from the others.
+// Raid creatures above with a fear of 35 yd or more, which reaches the parties outside melee.
 inline std::unordered_set<uint32> const WIDE_FEAR_CASTERS = {
     11982, 10184, 301000, 11583,               // Magmadar, Onyxia and the level 60 Onyxia, Nefarian
     15311, 15543,                              // Temple of Ahn'Qiraj: Warder, Yauj

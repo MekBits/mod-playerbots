@@ -333,14 +333,26 @@ int Naxx40Horsemen::TargetCorner() const
     return -1;
 }
 
-// Damage waits until the tank has brought the Horseman over, but not for ever.
-bool Naxx40Horsemen::TargetPlaced() const
+// Damage and melee-only taunts wait until the tank has brought the Horseman over, but not for ever.
+bool Naxx40Horsemen::Placed(uint8 corner) const
 {
-    int const corner = TargetCorner();
-    if (corner < 0)
-        return false;
-
     return getMSTimeDiff(_sinceMs, getMSTime()) > 15000 || Boss(corner)->GetExactDist2d(Corner(corner)) <= 10.0f;
+}
+
+int Naxx40Horsemen::AimCorner() const
+{
+    return PlayerbotAI::IsTank(bot) ? TankCorner() : TargetCorner();
+}
+
+Unit* Naxx40Horsemen::Prey() const
+{
+    int const corner = AimCorner();
+    if (corner < 0)
+        return nullptr;
+
+    bool const may = PlayerbotAI::IsTank(bot) ? !PlayerTank(corner) && Holder(corner) == bot
+                                              : Placed(corner) && !StaysOut();
+    return may ? Boss(corner) : nullptr;
 }
 
 bool Naxx40Horsemen::StaysOut() const
@@ -478,13 +490,22 @@ bool Naxx40HorsemenTankAction::Taunt(Unit* boss)
         return true;
 
     char const* spell = TauntSpell(bot);
-    // In a swap only from melee: a taunt from range drags the Horseman after a tank who has no other threat on him, out
-    // of his corner and in among the others. From a damage dealer or healer it is taken back from anywhere.
+    // In a swap only from melee: a taunt from range drags the Horseman out of his corner after a tank with no other
+    // threat on him. Not so at the pull, where he is in no corner yet and that tank would walk off with him.
     Player* victim = boss->GetVictim() ? boss->GetVictim()->ToPlayer() : nullptr;
-    bool const swap = victim && PlayerbotAI::IsTank(victim);
-    bool const near = (swap ? bot->GetExactDist2d(boss) <= 8.0f : bot->IsWithinDistInMap(boss, 28.0f)) &&
-                      bot->IsWithinLOSInMap(boss);
+    bool const tanked = victim && PlayerbotAI::IsTank(victim);
+    bool const swap = tanked && _helper.Placed(_helper.TankCorner());
+    bool const los = bot->IsWithinLOSInMap(boss);
+    bool const melee = bot->GetExactDist2d(boss) <= 8.0f;
+    bool const near = los && (swap ? melee : bot->IsWithinDistInMap(boss, 28.0f));
     if (near && spell && botAI->CanCastSpell(spell, boss) && botAI->CastSpell(spell, boss))
+    {
+        Attack(boss);
+        return true;
+    }
+
+    // The taunt is resisted or still cooling down, and every mark the old holder takes meanwhile stays 25 seconds.
+    if (los && melee && tanked && BackupTaunt(boss, victim))
     {
         Attack(boss);
         return true;
@@ -497,14 +518,71 @@ bool Naxx40HorsemenTankAction::Taunt(Unit* boss)
     return AI_VALUE(Unit*, "current target") != boss && Attack(boss);
 }
 
+bool Naxx40HorsemenTankAction::BackupTaunt(Unit* boss, Player* holder)
+{
+    // A taunt on several targets would take a second Horseman standing close, as all four do at the pull.
+    bool alone = true;
+    for (uint8 corner = 0; corner < Naxx40Horsemen::CORNERS; ++corner)
+    {
+        Unit* other = _helper.Boss(corner);
+        if (other && other != boss && boss->GetExactDist2d(other) <= 20.0f)
+            alone = false;
+    }
+
+    auto const cast = [this](char const* spell, Unit* target)
+    { return botAI->CanCastSpell(spell, target) && botAI->CastSpell(spell, target); };
+
+    switch (bot->getClass())
+    {
+        case CLASS_WARRIOR:
+            return cast("mocking blow", boss) || (alone && cast("challenging shout", boss));
+        case CLASS_PALADIN:
+            return alone && cast("righteous defense", holder);
+        case CLASS_DRUID:
+            return alone && cast("challenging roar", boss);
+        case CLASS_DEATH_KNIGHT:
+            return cast("death grip", boss);
+        default:
+            return false;
+    }
+}
+
 bool Naxx40HorsemenTargetAction::Execute(Event /*event*/)
 {
-    if (PlayerbotAI::IsTank(bot) || PlayerbotAI::IsHeal(bot) || !_helper.Update() || !_helper.TargetPlaced() ||
-        _helper.StaysOut())
-        return false;
+    if (PlayerbotAI::IsHeal(bot) || !_helper.Update())
+    {
+        // The fight is over: give the pets their stance back.
+        bool const restored = EncounterHelpers::SetMinionStancesForHold(bot, false, _petStances);
+        _petStances.clear();
+        return restored;
+    }
 
-    Unit* boss = _helper.Boss(_helper.TargetCorner());
-    return AI_VALUE(Unit*, "current target") != boss && Attack(boss);
+    Unit* prey = _helper.Prey();
+    bool changed = EncounterHelpers::SetMinionStancesForHold(bot, !prey, _petStances);
+    if (prey)
+    {
+        // A target selected while held has no swing yet.
+        bool const engaged = AI_VALUE(Unit*, "current target") == prey &&
+                             (PlayerbotAI::IsRanged(bot) || bot->GetVictim() == prey);
+        return (!engaged && Attack(prey)) || changed;
+    }
+
+    // Swings and shots go on by themselves, and a target picked before the fight would be attacked through it.
+    changed |= EncounterHelpers::StopAttackingAndChanneling(bot);
+    int const corner = _helper.AimCorner();
+    if (corner >= 0)
+        changed |= EncounterHelpers::SelectTarget(botAI, _helper.Boss(corner));
+
+    return changed;
+}
+
+bool Naxx40HorsemenTrigger::IsActive()
+{
+    if (_helper.Update())
+        return true;
+
+    auto* target = static_cast<Naxx40HorsemenTargetAction*>(context->GetAction("naxx40 horsemen target"));
+    return target && target->HoldsPets();
 }
 
 bool Naxx40HorsemenPositionAction::Execute(Event /*event*/)
@@ -540,7 +618,7 @@ bool Naxx40HorsemenPositionAction::Execute(Event /*event*/)
         return Go(Naxx40Horsemen::Safe());
 
     // Melee follow the boss once it is in its corner.
-    if (PlayerbotAI::IsRanged(bot) || !_helper.TargetPlaced())
+    if (PlayerbotAI::IsRanged(bot) || !_helper.Placed(corner))
         return Go(_helper.DpsPost(corner));
 
     return false;
@@ -578,8 +656,16 @@ float Naxx40HorsemenMultiplier::GetValue(Action* action)
         return patient && corner >= 0 && _helper.HealerPost(corner).GetExactDist2d(patient) > 35.0f ? 0.0f : 1.0f;
     }
 
-    if (dynamic_cast<ReachTargetAction*>(action) && (PlayerbotAI::IsTank(bot) || PlayerbotAI::IsRanged(bot)))
-        return 0.0f;
+    if (dynamic_cast<ReachTargetAction*>(action))
+        return PlayerbotAI::IsTank(bot) || PlayerbotAI::IsRanged(bot) || !_helper.Prey() ? 0.0f : 1.0f;
+
+    bool const own = dynamic_cast<Naxx40HorsemenTankAction*>(action) ||
+                     dynamic_cast<Naxx40HorsemenTargetAction*>(action);
+    bool const attacks = action->getName() == "pet attack" ||
+                         (EncounterHelpers::IsDpsHoldCandidate(bot, action) &&
+                          !dynamic_cast<CastHealingSpellAction*>(action));
+    if (!own && attacks && !_helper.Prey())
+        return EncounterHelpers::GetDpsHoldValue(bot, action);
 
     return 1.0f;
 }

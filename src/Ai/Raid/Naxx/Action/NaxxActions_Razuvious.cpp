@@ -90,7 +90,7 @@ bool RazuviousUseObedienceCrystalAction::Execute(Event /*event*/)
     else
     {
         Difficulty diff = bot->GetRaidDifficulty();
-        if (diff == RAID_DIFFICULTY_10MAN_NORMAL)
+        if (diff == RAID_DIFFICULTY_10MAN_NORMAL && !IsNaxx40(bot))
         {
             GuidVector npcs = AI_VALUE(GuidVector, "nearest npcs");
             for (auto i = npcs.begin(); i != npcs.end(); i++)

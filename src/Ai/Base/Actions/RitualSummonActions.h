@@ -10,12 +10,10 @@
 #include "MovementActions.h"
 
 class GameObject;
-class Player;
 class PlayerbotAI;
 
-// "ritual [name]": summons the sender (or a named group member) with a nearby meeting stone, or with
-// Ritual of Summoning when the bot is a warlock. The portal needs more participants; the other bots
-// of the group join it through "use ritual portal".
+// "ritual [name]" summons the sender, or a named group member, at a meeting stone or with the warlock's
+// Ritual of Summoning. Other bots of the group click the portal.
 class RitualSummonAction : public Action
 {
 public:
@@ -24,23 +22,32 @@ public:
     bool Execute(Event event) override;
 };
 
-class UseRitualStoneAction : public MovementAction
+class RitualWalkAction : public MovementAction
 {
 public:
-    UseRitualStoneAction(PlayerbotAI* botAI) : MovementAction(botAI, "use ritual stone") {}
+    RitualWalkAction(PlayerbotAI* botAI, std::string const name) : MovementAction(botAI, name) {}
+
+protected:
+    bool WalkTo(GameObject* go);
+};
+
+class UseRitualStoneAction : public RitualWalkAction
+{
+public:
+    UseRitualStoneAction(PlayerbotAI* botAI) : RitualWalkAction(botAI, "use ritual stone") {}
 
     bool Execute(Event event) override;
 };
 
-class UseRitualPortalAction : public MovementAction
+class UseRitualPortalAction : public RitualWalkAction
 {
 public:
-    UseRitualPortalAction(PlayerbotAI* botAI) : MovementAction(botAI, "use ritual portal") {}
+    UseRitualPortalAction(PlayerbotAI* botAI) : RitualWalkAction(botAI, "use ritual portal") {}
 
     bool Execute(Event event) override;
 };
 
-// Keeps every other non-combat action from moving the bot or breaking its ritual channel.
+// Stops all other non-combat actions, so that they do not move the bot and break the channel.
 class HoldRitualChannelAction : public Action
 {
 public:
@@ -49,10 +56,10 @@ public:
     bool Execute(Event event) override;
 };
 
-// Drops the bot's part in a ritual and its claim on the player to summon.
+// Removes the bot from its ritual and releases the player that it claimed.
 void AbandonRitual(PlayerbotAI* botAI);
 
-// A summoning portal of the bot's group that still lacks participants, or nullptr.
-GameObject* FindRitualPortalToJoin(Player* bot);
+// Returns a portal of a summon that the bot's group has not filled yet, or nullptr.
+GameObject* FindRitualPortalToJoin(PlayerbotAI* botAI);
 
 #endif

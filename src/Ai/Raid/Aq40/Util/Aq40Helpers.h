@@ -53,6 +53,9 @@ enum class Aq40Encounter : uint32
 
 enum class Aq40Npcs : uint32
 {
+    // Trash
+    NPC_OBSIDIAN_NULLIFIER = 15312,
+
     // The Prophet Skeram
     NPC_SKERAM = 15263,
 
@@ -477,6 +480,11 @@ bool IsHeld(Player* bot, Unit* unit);
 bool IsAllowedDamage(Player* bot, Unit* unit);
 Unit* ComputeAssignedTarget(PlayerbotAI* botAI);
 Unit* GetAssignedTarget(PlayerbotAI* botAI);
+
+// Trash
+
+// The Obsidian Nullifier in the fight that is closest to dying, unless a player's mark in the fight decides instead.
+Unit* GetNullifierKillTarget(PlayerbotAI* botAI);
 
 // Mechanic tracker
 

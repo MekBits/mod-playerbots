@@ -10,6 +10,7 @@
 #include "InventoryAction.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -165,7 +166,8 @@ private:
     // void InitEquipmentNew(bool incremental);
     bool CanEquipItem(ItemTemplate const* proto);
     bool CanEquipUnseenItem(uint8 slot, uint16& dest, uint32 item);
-    uint32 GetLevelAppropriateBag(bool& listHasBag);
+    // The largest bag for the bot's level, 0 below the lowest one. Nothing if the list holds no bag.
+    std::optional<uint32> FindLevelAppropriateBag();
     void UpgradeBags(uint32 newItemId);
     static bool IsPrimaryTradeSkill(uint16 skillId);
     static bool IsSecondaryTradeSkill(uint16 skillId);

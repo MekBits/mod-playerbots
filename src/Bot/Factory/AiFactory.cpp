@@ -35,17 +35,14 @@ constexpr uint32 SPELL_ICE_SHARDS = 15047;
 constexpr uint32 SPELL_WHIRLWIND = 1680;
 constexpr uint32 SPELL_CAT_FORM = 768;
 constexpr uint32 SPELL_DRUID_THICK_HIDE = 16931;
-
-// Cat Form comes at level 20. Below that a cat and a bear can have the same talents, so only the chosen spec tells.
-bool IsCatWithoutCatForm(Player* player)
-{
-    if (player->GetLevel() >= 20)
-        return false;
-
-    uint32 const specNo = sRandomPlayerbotMgr.GetValue(player->GetGUID().GetCounter(), "specNo");
-    return specNo && specNo <= MAX_SPECNO &&
-           sPlayerbotAIConfig.PremadeSpecName[CLASS_DRUID][specNo - 1].starts_with("cat");
 }
+
+// Without Cat Form the talents of a cat and a bear can be equal, so only the chosen spec tells them apart.
+bool AiFactory::IsCatWithoutCatForm(Player* player)
+{
+    // The session test also works before the bot has its AI. It leaves out player characters, selfbots too.
+    return player->getClass() == CLASS_DRUID && player->GetSession()->IsHeadless() &&
+           !player->HasSpell(SPELL_CAT_FORM) && sRandomPlayerbotMgr.IsSpecCat(player->GetGUID().GetCounter());
 }
 
 AiObjectContext* AiFactory::createAiObjectContext(Player* player, PlayerbotAI* botAI)
