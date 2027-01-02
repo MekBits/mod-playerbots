@@ -555,7 +555,7 @@ bool Aq40ResetInstance(uint32 instanceId)
 
 Aq40Encounter GetCurrentEncounter(Player* bot)
 {
-    if (bot->GetMapId() != AQ40_MAP_ID)
+    if (bot->GetMapId() != MAP_AHN_QIRAJ_TEMPLE)
         return Aq40Encounter::None;
     InstanceScript* instance = bot->GetInstanceScript();
     if (!instance)
@@ -2934,7 +2934,7 @@ bool GetTwinPrepullSpot(PlayerbotAI* botAI, Position& spot)
     Player* bot = botAI->GetBot();
     InstanceScript* instance = bot->GetInstanceScript();
     Group* group = bot->GetGroup();
-    if (bot->GetMapId() != AQ40_MAP_ID || !instance || !group || bot->IsInCombat() || !bot->IsAlive() ||
+    if (bot->GetMapId() != MAP_AHN_QIRAJ_TEMPLE || !instance || !group || bot->IsInCombat() || !bot->IsAlive() ||
         bot->getClass() != CLASS_WARLOCK || PlayerbotAI::IsTank(bot))
         return false;
     EncounterState state = instance->GetBossState(Id(Aq40Encounter::Twins));
@@ -2962,7 +2962,8 @@ namespace
 bool CanPrepareCthunPull(Player* bot)
 {
     InstanceScript* instance = bot->GetInstanceScript();
-    if (bot->GetMapId() != AQ40_MAP_ID || !instance || !bot->GetGroup() || bot->IsInCombat() || !bot->IsAlive())
+    if (bot->GetMapId() != MAP_AHN_QIRAJ_TEMPLE || !instance || !bot->GetGroup() || bot->IsInCombat() ||
+        !bot->IsAlive())
         return false;
     EncounterState state = instance->GetBossState(Id(Aq40Encounter::Cthun));
     return instance->GetBossState(Id(Aq40Encounter::Twins)) == DONE && state != IN_PROGRESS && state != DONE;

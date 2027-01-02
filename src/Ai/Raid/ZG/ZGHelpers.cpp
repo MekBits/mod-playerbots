@@ -34,7 +34,7 @@ ThekalTrio GetThekalTrio(Player* bot)
 {
     ThekalTrio trio;
     uint32 const thekalData = static_cast<uint32>(ZulGurubBosses::DATA_THEKAL);
-    if (!EncounterHelpers::IsBossInProgress(bot, ZG_MAP_ID, thekalData))
+    if (!EncounterHelpers::IsBossInProgress(bot, MAP_ZUL_GURUB, thekalData))
         return trio;
 
     InstanceScript* instance = bot->GetInstanceScript();

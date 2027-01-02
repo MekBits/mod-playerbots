@@ -169,19 +169,19 @@ Unit*& UnitCalculatedValue::RefGet()
 void UnitCalculatedValue::Set(Unit* unit)
 {
     value = unit;
-    cachedGuid = unit ? unit->GetGUID() : ObjectGuid::Empty;
+    _cachedGuid = unit ? unit->GetGUID() : ObjectGuid::Empty;
 }
 
 Unit* UnitCalculatedValue::FindCached()
 {
-    if (!cachedGuid)
+    if (!_cachedGuid)
         return nullptr;
 
     // A player is found on any map (group leader, party members); other units only on the bot's map.
-    if (cachedGuid.IsPlayer())
-        return ObjectAccessor::FindPlayer(cachedGuid);
+    if (_cachedGuid.IsPlayer())
+        return ObjectAccessor::FindPlayer(_cachedGuid);
 
-    return bot->FindMap() ? ObjectAccessor::GetUnit(*bot, cachedGuid) : nullptr;
+    return bot->FindMap() ? ObjectAccessor::GetUnit(*bot, _cachedGuid) : nullptr;
 }
 
 Unit* UnitManualSetValue::Get()

@@ -5,7 +5,6 @@
  */
 
 #include "AiFactory.h"
-#include "AccountBotPrefsHooks.h"
 #include "BattlegroundMgr.h"
 #include "DKAiObjectContext.h"
 #include "DruidAiObjectContext.h"
@@ -300,7 +299,7 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
     uint8 tab = GetPlayerSpecTab(player);
 
     if (!player->InBattleground())
-        engine->addStrategiesNoInit("racials", "chat", "default", "cast time", "potions", "duel", "boost", nullptr);
+        engine->addStrategiesNoInit("chat", "default", "cast time", "potions", "duel", "boost", nullptr);
 
     if (sPlayerbotAIConfig.AutoAvoidAoe && facade->HasGameClientMaster())
         engine->addStrategy("avoid aoe", false);
@@ -504,10 +503,11 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
         if (player->InArena())
         {
             engine->addStrategy("arena", false);
-            engine->addStrategiesNoInit("boost", "racials", "chat", "default", "aoe", "cast time", "dps assist", nullptr);
+            engine->addStrategiesNoInit("boost", "chat", "default", "aoe", "cast time", "dps assist", nullptr);
         }
         else
-            engine->addStrategiesNoInit("boost", "racials", "chat", "default", "aoe", "potions", "cast time", "dps assist", nullptr);
+            engine->addStrategiesNoInit("boost", "chat", "default", "aoe", "potions", "cast time", "dps assist",
+                                        nullptr);
 
         engine->removeStrategy("custom::say", false);
         engine->removeStrategy("threat", false);
@@ -730,10 +730,6 @@ void AiFactory::AddDefaultNonCombatStrategies(Player* player, PlayerbotAI* const
             nonCombatEngine->removeStrategy("mount", false);
         }
     }
-
-    // Last, so no strategy list above can take it away again.
-    if (MasterPrefersSilentBots(facade->GetMaster()))
-        nonCombatEngine->addStrategy("silent", false);
 }
 
 Engine* AiFactory::createNonCombatEngine(Player* player, PlayerbotAI* const facade, AiObjectContext* aiObjectContext)

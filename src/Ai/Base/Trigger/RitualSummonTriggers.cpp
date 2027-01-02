@@ -15,25 +15,31 @@ namespace
 constexpr time_t SEARCH_SECONDS = 2;
 }
 
-bool RitualChannelTrigger::IsActive() { return AI_VALUE(RitualState&, "ritual state").channelSpell != 0; }
+bool RitualChannelTrigger::IsActive() { return AI_VALUE(RitualState&, "ritual state").ChannelSpell != 0; }
 
 bool RitualStoneTrigger::IsActive()
 {
     RitualState& state = AI_VALUE(RitualState&, "ritual state");
-    return state.stone && !state.channelSpell;
+    return state.Stone && !state.ChannelSpell;
 }
 
 bool RitualPortalTrigger::IsActive()
 {
     RitualState& state = AI_VALUE(RitualState&, "ritual state");
-    if (state.stone || state.channelSpell)
-        return _found = false;
+    if (state.Stone || state.ChannelSpell)
+        return false;
 
-    // Search every few seconds, but check on each tick while the bot walks to a portal.
+    // The action checks the portal again, so search only when there is none.
+    if (state.Portal)
+        return true;
+
     time_t const now = time(nullptr);
-    if (!_found && now < _nextSearch)
+    if (now < _nextSearch)
         return false;
 
     _nextSearch = now + SEARCH_SECONDS;
-    return _found = FindRitualPortalToJoin(botAI) != nullptr;
+    if (GameObject* portal = FindRitualPortalToJoin(botAI))
+        state.Portal = portal->GetGUID();
+
+    return static_cast<bool>(state.Portal);
 }

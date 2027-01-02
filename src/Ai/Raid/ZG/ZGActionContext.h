@@ -16,41 +16,18 @@ public:
     RaidZulGurubActionContext()
     {
         // High Priest Thekal
-        creators["high priest thekal stop attacking held member"] =
-            &RaidZulGurubActionContext::high_priest_thekal_stop_attacking_held_member;
+        Register<HighPriestThekalStopAttackingHeldMemberAction>(
+            "high priest thekal stop attacking held member");
 
         // Bloodlord Mandokir
-        creators["bloodlord mandokir stop causing threat"] =
-            &RaidZulGurubActionContext::bloodlord_mandokir_stop_causing_threat;
+        Register<BloodlordMandokirStopCausingThreatAction>(
+            "bloodlord mandokir stop causing threat");
 
         // High Priest Venoxis
-        creators["high priest venoxis avoid holy wrath"] =
-            &RaidZulGurubActionContext::high_priest_venoxis_avoid_holy_wrath;
+        Register<HighPriestVenoxisAvoidHolyWrathAction>("high priest venoxis avoid holy wrath");
 
         // Jin'do the Hexxer
-        creators["jin'do the hexxer mark totem or ward"] =
-            &RaidZulGurubActionContext::jindo_the_hexxer_mark_totem_or_ward;
-    }
-
-private:
-    static Action* high_priest_thekal_stop_attacking_held_member(PlayerbotAI* botAI)
-    {
-        return new HighPriestThekalStopAttackingHeldMemberAction(botAI);
-    }
-
-    static Action* bloodlord_mandokir_stop_causing_threat(PlayerbotAI* botAI)
-    {
-        return new BloodlordMandokirStopCausingThreatAction(botAI);
-    }
-
-    static Action* high_priest_venoxis_avoid_holy_wrath(PlayerbotAI* botAI)
-    {
-        return new HighPriestVenoxisAvoidHolyWrathAction(botAI);
-    }
-
-    static Action* jindo_the_hexxer_mark_totem_or_ward(PlayerbotAI* botAI)
-    {
-        return new JindoTheHexxerMarkTotemOrWardAction(botAI);
+        Register<JindoTheHexxerMarkTotemOrWardAction>("jin'do the hexxer mark totem or ward");
     }
 };
 

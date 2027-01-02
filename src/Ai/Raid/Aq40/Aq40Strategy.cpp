@@ -267,7 +267,7 @@ void RaidAq40Strategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueEx
 {
     // Trash only: encounters have their own target rules.
     if (type != TargetValueExclusionType::DpsTarget ||
-        EncounterHelpers::IsEncounterInProgress(botAI->GetBot(), AQ40_MAP_ID))
+        EncounterHelpers::IsEncounterInProgress(botAI->GetBot(), MAP_AHN_QIRAJ_TEMPLE))
         return;
 
     Unit* target = GetNullifierKillTarget(botAI);

@@ -11,6 +11,7 @@
 #include "Playerbots.h"
 #include "PositionValue.h"
 #include "RitualSummonActions.h"
+#include "TravelAction.h"
 
 void PositionsResetAction::ResetReturnPosition()
 {
@@ -51,6 +52,9 @@ bool FollowChatShortcutAction::Execute(Event /*event*/)
         return false;
 
     // botAI->Reset();
+    if (GoTravel::IsActive(botAI))
+        GoTravel::End(botAI, false);
+
     AbandonRitual(botAI);
     botAI->ChangeStrategy("+follow,-passive,-grind,-move from group", BOT_STATE_NON_COMBAT);
     botAI->ChangeStrategy("-stay,-follow,-passive,-grind,-move from group", BOT_STATE_COMBAT);
@@ -126,6 +130,9 @@ bool StayChatShortcutAction::Execute(Event /*event*/)
         return false;
 
     botAI->Reset();
+    if (GoTravel::IsActive(botAI))
+        GoTravel::End(botAI, false);
+
     botAI->ChangeStrategy("+stay,-passive,-move from group", BOT_STATE_NON_COMBAT);
     botAI->ChangeStrategy("+stay,-follow,-passive,-move from group", BOT_STATE_COMBAT);
 
@@ -229,12 +236,12 @@ bool TankAttackChatShortcutAction::Execute(Event event)
     ResetReturnPosition();
     ResetStayPosition();
 
-    botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault(
-        "attacking", "Attacking", {}));
+    // Run the attack here. The reaction engine runs no follow-up actions, and after Reset() the combat engine
+    // clears its queue before it runs again.
+    if (botAI->DoSpecificAction("attack my target", event, true))
+        botAI->TellMasterNoFacing(PlayerbotTextMgr::instance().GetBotTextOrDefault(
+            "attacking", "Attacking", {}));
 
-    // Not a follow-up action: the reaction engine runs none, and after the Reset() above the combat engine's queue is
-    // cleared before it runs again.
-    botAI->DoSpecificAction("attack my target", event, true);
     return true;
 }
 

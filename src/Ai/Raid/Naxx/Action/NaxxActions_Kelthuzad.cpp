@@ -8,6 +8,7 @@
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include <algorithm>
+#include <array>
 
 bool KelthuzadChooseTargetAction::Execute(Event /*event*/)
 {
@@ -136,7 +137,7 @@ bool KelthuzadPositionAction::Execute(Event /*event*/)
     if (helper.IsPhaseOne())
     {
         if (AI_VALUE(Unit*, "current target") == nullptr)
-            return MoveInside(NAXX_MAP_ID, helper.center.first, helper.center.second, bot->GetPositionZ(), 3.0f,
+            return MoveInside(MAP_NAXXRAMAS, helper.center.first, helper.center.second, bot->GetPositionZ(), 3.0f,
                               MovementPriority::MOVEMENT_COMBAT);
     }
     else if (helper.IsPhaseTwo())
@@ -148,30 +149,29 @@ bool KelthuzadPositionAction::Execute(Event /*event*/)
             if (PlayerbotAI::IsMainTank(bot))
             {
                 if (AI_VALUE2(bool, "has aggro", "current target"))
-                    return MoveTo(NAXX_MAP_ID, helper.tank_pos.first, helper.tank_pos.second, bot->GetPositionZ(), false, false, false,
+                    return MoveTo(MAP_NAXXRAMAS, helper.tank_pos.first, helper.tank_pos.second, bot->GetPositionZ(), false, false, false,
                                   false, MovementPriority::MOVEMENT_COMBAT);
                 else
                     return false;
             }
             else if (PlayerbotAI::IsRanged(bot))
             {
+                // Rings of 8 spots, more than 10 yd apart (Mana Detonation). The last two are turned half a spot.
+                // Farther out than 36.5 yd, "reach spell" moves the bot in.
+                static constexpr std::array ringDistance = {20.0f, 32.0f, 25.5f, 36.0f};
                 uint32 index = botAI->GetRangedIndex(bot);
                 if (IsNaxx40(bot))
                     GetRangedSlot40(index, distance, angle);
-                else if (index < 8)
-                {
-                    distance = 20.0f;
-                    angle = index * M_PI / 4;
-                }
                 else
                 {
-                    distance = 32.0f;
-                    angle = (index - 8) * M_PI / 4;
+                    uint32 ring = (index / 8) % 4;
+                    distance = ringDistance[ring];
+                    angle = (index % 8) * M_PI / 4 + (ring >= 2 ? M_PI / 8 : 0.0f);
                 }
                 float dx, dy;
                 dx = helper.center.first + cos(angle) * distance;
                 dy = helper.center.second + sin(angle) * distance;
-                return MoveTo(NAXX_MAP_ID, dx, dy, bot->GetPositionZ(), false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
+                return MoveTo(MAP_NAXXRAMAS, dx, dy, bot->GetPositionZ(), false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
             }
             else if (PlayerbotAI::IsTank(bot))
             {
@@ -180,7 +180,7 @@ bool KelthuzadPositionAction::Execute(Event /*event*/)
                     botAI->EqualLowercaseName(cur_tar->GetName(), "guardian of icecrown") &&
                     PlayerbotAI::IsAssistTank(cur_tar->GetVictim()->ToPlayer()))
                 {
-                    return MoveTo(NAXX_MAP_ID, helper.assist_tank_pos.first, helper.assist_tank_pos.second, bot->GetPositionZ(),
+                    return MoveTo(MAP_NAXXRAMAS, helper.assist_tank_pos.first, helper.assist_tank_pos.second, bot->GetPositionZ(),
                                   false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
                 }
                 else
@@ -198,7 +198,7 @@ bool KelthuzadPositionAction::Execute(Event /*event*/)
 
             dx = shadow_fissure->GetPositionX() + cos(angle) * 10.0f;
             dy = shadow_fissure->GetPositionY() + sin(angle) * 10.0f;
-            return MoveTo(NAXX_MAP_ID, dx, dy, bot->GetPositionZ(), false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
+            return MoveTo(MAP_NAXXRAMAS, dx, dy, bot->GetPositionZ(), false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
         }
     }
     return false;

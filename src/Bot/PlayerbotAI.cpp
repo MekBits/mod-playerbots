@@ -6,10 +6,12 @@
 
 #include "PlayerbotAI.h"
 #include "AiFactory.h"
+#include "AreaDefines.h"
 #include "BudgetValues.h"
 #include "ChannelMgr.h"
 #include "CharacterPackets.h"
 #include "ChatHelper.h"
+#include "Corpse.h"
 #include "CheckMountStateAction.h"
 #include "Common.h"
 #include "CreatureData.h"
@@ -27,6 +29,7 @@
 #include "LockpickTargetValue.h"
 #include "LogLevelAction.h"
 #include "LootObjectStack.h"
+#include "Map.h"
 #include "MapMgr.h"
 #include "MotionMaster.h"
 #include "MoveSplineInit.h"
@@ -45,6 +48,7 @@
 #include "RaceMgr.h"
 #include "RandomPlayerbotMgr.h"
 #include "ReactionEngine.h"
+#include "RitualOfSoulsValues.h"
 #include "RitualSummonActions.h"
 #include "SayAction.h"
 #include "ScriptMgr.h"
@@ -58,14 +62,17 @@
 #include "Unit.h"
 #include "UpdateTime.h"
 #include "Vehicle.h"
+#include "VehicleDefines.h"
 #include "WsgRouteState.h"
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <mutex>
 #include <sstream>
 #include <string>
+#include <unordered_map>
 
 namespace
 {
@@ -73,7 +80,10 @@ constexpr uint32 SPELL_TITAN_GRIP = 49152;
 constexpr uint32 SPELL_DK_FROST_PRESENCE = 48263;
 constexpr uint32 SPELL_GRAVITY_LAPSE_TK = 39432;
 constexpr uint32 SPELL_GRAVITY_LAPSE_MGT = 44226;
-constexpr uint32 VEHICLE_FLAG_FIXED_POSITION = 0x00200000;
+constexpr uint32 DARK_WATER_CACHE_MS = 1000;
+constexpr uint32 DARK_WATER_BLOCKED_TARGET_MS = 10000;
+constexpr float DARK_WATER_TARGET_MAX_DISTANCE = 260.0f;
+constexpr float DARK_WATER_BLOCKED_TARGET_DISTANCE = 20.0f;
 }
 
 std::vector<std::string> PlayerbotAI::dispel_whitelist = {
@@ -91,6 +101,16 @@ std::string& trim(std::string& s);
 
 std::set<std::string> PlayerbotAI::unsecuredCommands;
 
+namespace
+{
+constexpr std::pair<uint16, char const*> MASTER_OUTGOING_HANDLERS[] = {
+    {SMSG_PARTY_COMMAND_RESULT, "party command"},
+    {MSG_RAID_READY_CHECK, "ready check"},
+    {MSG_RAID_READY_CHECK_FINISHED, "ready check finished"},
+    {SMSG_QUESTGIVER_OFFER_REWARD, "questgiver quest details"},
+};
+}
+
 PlayerbotChatHandler::PlayerbotChatHandler(Player* pMasterPlayer) : ChatHandler(pMasterPlayer->GetSession()) {}
 
 uint32 PlayerbotChatHandler::extractQuestId(std::string const str)
@@ -100,28 +120,33 @@ uint32 PlayerbotChatHandler::extractQuestId(std::string const str)
     return cId ? atol(cId) : 0;
 }
 
-void PacketHandlingHelper::AddHandler(uint16 opcode, std::string const handler) { handlers[opcode] = handler; }
+void PacketHandlingHelper::AddHandler(uint16 opcode, std::string const handler)
+{
+    handlers[opcode] = handler;
+    _handledOpcodes.set(opcode);
+}
 
-void PacketHandlingHelper::Handle(ExternalEventHelper& helper)
+void PacketHandlingHelper::Handle(ExternalEventHelper& helper, Player* asker)
 {
     while (!queue.empty())
     {
-        WorldPacket packet = queue.top();
+        auto const [packet, isAnswer] = queue.top();
         queue.pop(); // remove first so handling can't modify the queue while we're using it
 
-        helper.HandlePacket(handlers, packet);
+        helper.HandlePacket(handlers, packet, isAnswer ? asker : nullptr);
     }
 }
 
-void PacketHandlingHelper::AddPacket(WorldPacket const& packet)
+void PacketHandlingHelper::AddPacket(WorldPacket const& packet, bool isAnswer)
 {
     if (packet.empty())
         return;
     // assert(handlers);
     // assert(packet);
     // assert(packet.GetOpcode());
-    if (handlers.find(packet.GetOpcode()) != handlers.end())
-        queue.push(WorldPacket(packet));
+    uint16 const opcode = packet.GetOpcode();
+    if (opcode < _handledOpcodes.size() && _handledOpcodes[opcode])
+        queue.emplace(packet, isAnswer);
 }
 
 PlayerbotAI::PlayerbotAI()
@@ -141,8 +166,9 @@ PlayerbotAI::PlayerbotAI()
 
     for (uint8 i = 0; i < MAX_ACTIVITY_TYPE; i++)
     {
-        allowActiveCheckTimer[i] = 0;
-        allowActive[i] = false;
+        AllowActiveCached[i] = false;
+        AllowActiveCheckStarted[i] = false;
+        AllowActiveCheckTimer[i] = 0;
     }
 }
 
@@ -160,8 +186,9 @@ PlayerbotAI::PlayerbotAI(Player* bot)
 
     for (uint8 i = 0; i < MAX_ACTIVITY_TYPE; i++)
     {
-        allowActiveCheckTimer[i] = 0;
-        allowActive[i] = false;
+        AllowActiveCached[i] = false;
+        AllowActiveCheckStarted[i] = false;
+        AllowActiveCheckTimer[i] = 0;
     }
 
     accountId = bot->GetSession()->GetAccountId();
@@ -225,10 +252,8 @@ PlayerbotAI::PlayerbotAI(Player* bot)
     botOutgoingPacketHandlers.AddHandler(SMSG_GROUP_DESTROYED, "group destroyed");
     botOutgoingPacketHandlers.AddHandler(SMSG_GROUP_LIST, "group list");
 
-    masterOutgoingPacketHandlers.AddHandler(SMSG_PARTY_COMMAND_RESULT, "party command");
-    masterOutgoingPacketHandlers.AddHandler(MSG_RAID_READY_CHECK, "ready check");
-    masterOutgoingPacketHandlers.AddHandler(MSG_RAID_READY_CHECK_FINISHED, "ready check finished");
-    masterOutgoingPacketHandlers.AddHandler(SMSG_QUESTGIVER_OFFER_REWARD, "questgiver quest details");
+    for (auto const& [opcode, handler] : MASTER_OUTGOING_HANDLERS)
+        masterOutgoingPacketHandlers.AddHandler(opcode, handler);
 
     // quest packet
     masterIncomingPacketHandlers.AddHandler(CMSG_QUESTGIVER_COMPLETE_QUEST, "complete quest");
@@ -304,6 +329,12 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
             // "attackers" is cached for 1 s; refresh it so the assist actions see the new attacker
             // this tick.
             aiObjectContext->GetValue<GuidVector>("attackers")->Reset();
+            if (IsChannelingRitualOfSouls(bot))
+            {
+                bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+                isCasting = bot->IsNonMeleeSpellCast(true);
+            }
+
             if (!isCasting)
                 ResetActionDuration();
         }
@@ -438,21 +469,36 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     if (!nextTransportCheck)
     {
         nextTransportCheck = 1000;
-        Transport* newTransport = bot->GetMap()->GetTransportForPos(bot->GetPhaseMask(), bot->GetPositionX(),
-                                                                    bot->GetPositionY(), bot->GetPositionZ(), bot);
 
-        if (newTransport != bot->GetTransport())
+        // On a ship that moves, the raycast from the old world position can miss the hull for a short time.
+        // Then RemovePassenger drops the bot into the sea.
+        LastMovement& lastMove = aiObjectContext->GetValue<LastMovement&>("last movement")->Get();
+        Transport* const transport = bot->GetTransport();
+        bool const intentionalRide =
+            transport && lastMove.lastTransportEntry && transport->GetEntry() == lastMove.lastTransportEntry;
+        bool const shipPassenger = transport && transport->IsMotionTransport() && transport->GetPassengers().count(bot);
+        if (!intentionalRide && !shipPassenger)
         {
-            LOG_DEBUG("playerbots", "Bot {} is on a transport", bot->GetName());
+            Transport* newTransport = bot->GetMap()->GetTransportForPos(bot->GetPhaseMask(), bot->GetPositionX(),
+                                                                        bot->GetPositionY(), bot->GetPositionZ(), bot);
 
-            if (bot->GetTransport())
-                bot->GetTransport()->RemovePassenger(bot, true);
+            if (newTransport && newTransport->IsMotionTransport() && !bot->GetMap()->Instanceable())
+                newTransport = nullptr;
 
-            if (newTransport)
-                newTransport->AddPassenger(bot, true);
+            if (newTransport != bot->GetTransport())
+            {
+                if (bot->GetTransport())
+                    bot->GetTransport()->RemovePassenger(bot, true);
 
-            bot->StopMovingOnCurrentPos();
+                if (newTransport)
+                    newTransport->AddPassenger(bot, true);
+
+                bot->StopMovingOnCurrentPos();
+            }
         }
+
+        if (!bot->GetTransport() && bot->HasUnitState(UNIT_STATE_IGNORE_PATHFINDING))
+            bot->ClearUnitState(UNIT_STATE_IGNORE_PATHFINDING);
     }
 
     // Update the bot's group status (moved to helper function)
@@ -644,7 +690,7 @@ void PlayerbotAI::UpdateAIInternal([[maybe_unused]] uint32 elapsed, bool minimal
         return;
     }
 
-    botOutgoingPacketHandlers.Handle(helper);
+    botOutgoingPacketHandlers.Handle(helper, GetMaster());
     masterIncomingPacketHandlers.Handle(helper);
     masterOutgoingPacketHandlers.Handle(helper);
 
@@ -877,10 +923,30 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const& text, Player& fr
     }
 }
 
+void PlayerbotAI::TeleportTo(WorldLocation loc, bool resetAI)
+{
+    if (!bot || bot->IsBeingTeleported() || !bot->IsInWorld())
+        return;
+
+    bot->GetMotionMaster()->Clear();
+    if (resetAI)
+        Reset(true);
+    else
+        bot->CastStop();
+    bot->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_TELEPORTED | AURA_INTERRUPT_FLAG_CHANGE_MAP);
+    bot->TeleportTo(loc.GetMapId(), loc.GetPositionX(), loc.GetPositionY(), loc.GetPositionZ(), loc.GetOrientation());
+    bot->SendMovementFlagUpdate();
+}
+
 void PlayerbotAI::HandleTeleportAck()
 {
     if (!bot || !bot->GetSession())
         return;
+
+    // A relocation invalidates the cached dark-water target/step; keep it only across engine
+    // switches, not across teleports. Reset before the self-bot early-out as well: the client
+    // handles the ACK there, but the map can still change under the AI.
+    WaterEscape = WaterEscapeState{};
 
     // Skip acknowledgment for SelfBots. The player's client handles that.
     if (IsSelfBot(bot))
@@ -919,7 +985,7 @@ void PlayerbotAI::HandleTeleportAck()
             bot->StopMoving();
         }
 
-        // simulate far teleport latency (cmangos-style)
+        // Simulate the far teleport latency.
         SetNextCheckDelay(urand(2000, 5000));
         return;
     }
@@ -933,16 +999,8 @@ void PlayerbotAI::HandleTeleportAck()
         if (!bot->IsInWorld())
             return;
 
-        Player* plMover = bot->m_mover ? bot->m_mover->ToPlayer() : nullptr;
-        if (!plMover)
-            return;
-
-        WorldPacket p(MSG_MOVE_TELEPORT_ACK, 20);
-        p << plMover->GetPackGUID();
-        p << uint32(0);  // flags
-        p << uint32(0);  // time
-
-        bot->GetSession()->HandleMoveTeleportAck(p);
+        // A bot has no client to acknowledge the teleport.
+        bot->GetSession()->CompleteNearTeleport();
 
         // clear movement after successful relocation
         if (bot->GetMotionMaster())
@@ -952,7 +1010,9 @@ void PlayerbotAI::HandleTeleportAck()
         }
 
         // simulate near teleport latency
-        SetNextCheckDelay(urand(1000, 2000));
+        if (!bot->IsInCombat())
+            SetNextCheckDelay(urand(1000, 2000));
+
         return;
     }
 }
@@ -1190,6 +1250,8 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
         (filtered.size() > 3 && filtered.substr(0, 3) == "do "))
     {
         std::string const action = filtered.substr(filtered.find(" ") + 1);
+        // DoSpecificAction sends its error message itself, outside the scope that ListenAndExecute gives the action.
+        ReplyScope const reply(this, fromPlayer != bot);
         DoSpecificAction(action, Event("do", "", fromPlayer));
     }
     else if (type != CHAT_MSG_WHISPER && filtered.size() > 6 && filtered.substr(0, 6) == "queue ")
@@ -1483,6 +1545,13 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
             float vcos, vsin, horizontalSpeed, verticalSpeed = 0.f;
 
             p >> guid.ReadAsPacked() >> counter >> vcos >> vsin >> horizontalSpeed >> verticalSpeed;
+            // A negative speed pulls the player the other way.
+            if (horizontalSpeed < 0.0f)
+            {
+                horizontalSpeed = -horizontalSpeed;
+                vcos = -vcos;
+                vsin = -vsin;
+            }
             if (horizontalSpeed <= 0.1f)
                 horizontalSpeed = 0.11f;
             verticalSpeed = -verticalSpeed;
@@ -1514,6 +1583,24 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
             bot->CastStop();
             bot->StopMoving();
             bot->GetMotionMaster()->Clear();
+
+            // The core can end a long throw at the bot's feet, so shorten it until the bot moves.
+            constexpr float minThrow = 2.0f;
+            constexpr uint8 steps = 8;
+            float const throwDistance = 2.0f * verticalSpeed / Movement::gravity * horizontalSpeed;
+            float const throwAngle = std::atan2(vsin, vcos) - bot->GetOrientation();
+            for (uint8 step = steps; step > 0; --step)
+            {
+                float const share = static_cast<float>(step) / steps;
+                if (throwDistance * share <= minThrow)
+                    break;
+
+                if (bot->GetExactDist2d(bot->GetFirstCollisionPosition(throwDistance * share, throwAngle)) > minThrow)
+                {
+                    verticalSpeed *= share;
+                    break;
+                }
+            }
 
             // Unit* currentTarget = GetAiObjectContext()->GetValue<Unit*>("current target")->Get();
             // Bots are client-controlled players, so opt past the guard that protects real clients.
@@ -1579,7 +1666,9 @@ void PlayerbotAI::HandleBotOutgoingPacket(WorldPacket const& packet)
             return;
         }
         default:
-            botOutgoingPacketHandlers.AddPacket(packet);
+            // The core sends an equip error while the command runs, but the bot reads the packet on a later tick.
+            botOutgoingPacketHandlers.AddPacket(
+                packet, _replyingToPlayer && packet.GetOpcode() == SMSG_INVENTORY_CHANGE_FAILURE);
     }
 }
 
@@ -1621,6 +1710,12 @@ void PlayerbotAI::HandleMasterIncomingPacket(WorldPacket const& packet)
 void PlayerbotAI::HandleMasterOutgoingPacket(WorldPacket const& packet)
 {
     masterOutgoingPacketHandlers.AddPacket(packet);
+}
+
+bool PlayerbotAI::HandlesMasterOutgoingPacket(uint16 opcode)
+{
+    return std::any_of(std::begin(MASTER_OUTGOING_HANDLERS), std::end(MASTER_OUTGOING_HANDLERS),
+                       [opcode](auto const& entry) { return entry.first == opcode; });
 }
 
 void PlayerbotAI::ChangeEngine(BotState type)
@@ -1675,7 +1770,9 @@ void PlayerbotAI::ChangeEngineOnNonCombat()
 
 void PlayerbotAI::DoNextAction(bool min)
 {
-    if (!bot->IsInWorld() || bot->IsBeingTeleported() || (GetMaster() && GetMaster()->IsBeingTeleported()))
+    // Only far teleports of the master pause its bots. Blink, Killing Spree, and similar spells cause near teleports,
+    // which must not pause them.
+    if (!bot->IsInWorld() || bot->IsBeingTeleported() || (GetMaster() && GetMaster()->IsBeingTeleportedFar()))
     {
         SetNextCheckDelay(sPlayerbotAIConfig.GlobalCoolDown);
         return;
@@ -1699,6 +1796,7 @@ void PlayerbotAI::DoNextAction(bool min)
         aiObjectContext->GetValue<ObjectGuid>("pull strategy target")->Set(ObjectGuid::Empty);
         aiObjectContext->GetValue<GuidVector>("prioritized targets")->Reset();
         aiObjectContext->GetValue<LootObject>("loot target")->Set(LootObject());
+        aiObjectContext->GetValue<LastMovement&>("last movement")->Get().Set(nullptr);
 
         // The dead engine has no battleground strategy, so its "dead" trigger cannot reset this route.
         if (Battleground* bg = bot->GetBattleground())
@@ -1737,7 +1835,8 @@ void PlayerbotAI::DoNextAction(bool min)
         if (!bot->isAFK() && !bot->InBattleground() && !HasGameClientMaster())
             bot->ToggleAFK();
 
-        SetNextCheckDelay(sPlayerbotAIConfig.PassiveDelay);
+        // Dark-water recovery needs a normal cadence even in passive/minimal mode.
+        SetNextCheckDelay(WaterEscape.InDarkWater ? DARK_WATER_CACHE_MS : sPlayerbotAIConfig.PassiveDelay);
         return;
     }
     else if (bot->isAFK() && !IsSelfBot(bot))
@@ -1832,15 +1931,59 @@ std::vector<std::string> PlayerbotAI::GetStrategies(BotState type)
     return e->GetStrategies();
 }
 
-static std::vector<std::string> const& GetInstanceStrategies()
+static std::unordered_map<uint32, std::string> const& GetInstanceStrategies()
 {
-    static std::vector<std::string> const instanceStrategies =
-    {
-        "aq20", "aq40", "blackrockspire", "blacktemple", "bwl", "gruulslair", "hyjal", "icc", "karazhan", "magtheridon",
-        "maraudon", "moltencore", "naxx", "onyxia", "rs", "ssc", "sunwell", "tbc-ac", "tbc-mech", "tbc-mgt", "tbc-ramp",
-        "tbc-seth", "tbc-ub", "tempestkeep", "ulduar", "voa", "wotlk-an", "wotlk-cos", "wotlk-dtk", "wotlk-eoe",
-        "wotlk-fos", "wotlk-gd", "wotlk-hol", "wotlk-hos", "wotlk-nex", "wotlk-occ", "wotlk-ok", "wotlk-os",
-        "wotlk-pos", "wotlk-toc", "wotlk-uk", "wotlk-up", "wotlk-vh", "zulaman", "zulgurub"
+    static std::unordered_map<uint32, std::string> const instanceStrategies = {
+        // Vanilla
+        {MAP_RUINS_OF_AHN_QIRAJ, "aq20"},
+        {MAP_AHN_QIRAJ_TEMPLE, "aq40"},
+        {MAP_BLACKROCK_SPIRE, "blackrockspire"},  // Upper Blackrock Spire
+        {MAP_BLACKWING_LAIR, "bwl"},
+        {MAP_MARAUDON, "maraudon"},
+        {MAP_MOLTEN_CORE, "moltencore"},
+        {MAP_ZUL_GURUB, "zulgurub"},
+
+        // The Burning Crusade
+        {MAP_BLACK_TEMPLE, "blacktemple"},
+        {MAP_GRUULS_LAIR, "gruulslair"},
+        {MAP_THE_BATTLE_FOR_MOUNT_HYJAL, "hyjal"},
+        {MAP_KARAZHAN, "karazhan"},
+        {MAP_MAGTHERIDONS_LAIR, "magtheridon"},
+        {MAP_COILFANG_SERPENTSHRINE_CAVERN, "ssc"},
+        {MAP_THE_SUNWELL, "sunwell"},
+        {MAP_AUCHINDOUN_AUCHENAI_CRYPTS, "tbc-ac"},
+        {MAP_TEMPEST_KEEP_THE_MECHANAR, "tbc-mech"},
+        {MAP_MAGISTERS_TERRACE, "tbc-mgt"},
+        {MAP_HELLFIRE_CITADEL_RAMPARTS, "tbc-ramp"},
+        {MAP_AUCHINDOUN_SETHEKK_HALLS, "tbc-seth"},
+        {MAP_COILFANG_THE_UNDERBOG, "tbc-ub"},
+        {MAP_TEMPEST_KEEP, "tempestkeep"},  // Tempest Keep: The Eye
+        {MAP_ZUL_AMAN, "zulaman"},
+
+        // Wrath of the Lich King
+        {MAP_ICECROWN_CITADEL, "icc"},
+        {MAP_NAXXRAMAS, "naxx"},
+        {MAP_ONYXIAS_LAIR, "onyxia"},
+        {MAP_THE_RUBY_SANCTUM, "rs"},
+        {MAP_ULDUAR, "ulduar"},
+        {MAP_VAULT_OF_ARCHAVON, "voa"},
+        {MAP_AZJOL_NERUB, "wotlk-an"},
+        {MAP_THE_CULLING_OF_STRATHOLME, "wotlk-cos"},
+        {MAP_DRAK_THARON_KEEP, "wotlk-dtk"},
+        {MAP_THE_EYE_OF_ETERNITY, "wotlk-eoe"},
+        {MAP_THE_FORGE_OF_SOULS, "wotlk-fos"},
+        {MAP_GUNDRAK, "wotlk-gd"},
+        {MAP_HALLS_OF_LIGHTNING, "wotlk-hol"},
+        {MAP_HALLS_OF_STONE, "wotlk-hos"},
+        {MAP_THE_NEXUS, "wotlk-nex"},
+        {MAP_THE_OCULUS, "wotlk-occ"},
+        {MAP_AHN_KAHET_THE_OLD_KINGDOM, "wotlk-ok"},
+        {MAP_THE_OBSIDIAN_SANCTUM, "wotlk-os"},
+        {MAP_PIT_OF_SARON, "wotlk-pos"},
+        {MAP_TRIAL_OF_THE_CHAMPION, "wotlk-toc"},
+        {MAP_UTGARDE_KEEP, "wotlk-uk"},
+        {MAP_UTGARDE_PINNACLE, "wotlk-up"},
+        {MAP_VIOLET_HOLD, "wotlk-vh"},
     };
 
     return instanceStrategies;
@@ -1848,162 +1991,21 @@ static std::vector<std::string> const& GetInstanceStrategies()
 
 void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
 {
-    for (std::string const& strat : GetInstanceStrategies())
+    std::unordered_map<uint32, std::string> const& instanceStrategies = GetInstanceStrategies();
+    for (auto const& entry : instanceStrategies)
     {
-        engines[BOT_STATE_COMBAT]->removeStrategy(strat);
-        engines[BOT_STATE_NON_COMBAT]->removeStrategy(strat);
+        engines[BOT_STATE_COMBAT]->removeStrategy(entry.second);
+        engines[BOT_STATE_NON_COMBAT]->removeStrategy(entry.second);
     }
 
     // A separate strategy context, so a map's own strategy can run beside it without either removing the other.
-    bool const runOut = mapId == 189 || mapId == 229 || mapId == 429;
+    bool const runOut = mapId == MAP_SCARLET_MONASTERY || mapId == MAP_BLACKROCK_SPIRE || mapId == MAP_DIRE_MAUL;
     for (BotState state : {BOT_STATE_COMBAT, BOT_STATE_NON_COMBAT})
     {
         if (runOut)
             engines[state]->addStrategy("vanilla-runout");
         else
             engines[state]->removeStrategy("vanilla-runout");
-    }
-
-    std::string strategyName;
-    switch (mapId)
-    {
-        case 229:
-            strategyName = "blackrockspire";  // Upper Blackrock Spire
-            break;
-        case 249:
-            strategyName = "onyxia";  // Onyxia's Lair
-            break;
-        case 309:
-            strategyName = "zulgurub";  // Zul'Gurub
-            break;
-        case 349:
-            strategyName = "maraudon";  // Maraudon
-            break;
-        case 409:
-            strategyName = "moltencore";  // Molten Core
-            break;
-        case 469:
-            strategyName = "bwl";  // Blackwing Lair
-            break;
-        case 509:
-            strategyName = "aq20";  // Ruins of Ahn'Qiraj
-            break;
-        case 531:
-            strategyName = "aq40";  // Temple of Ahn'Qiraj
-            break;
-        case 532:
-            strategyName = "karazhan";  // Karazhan
-            break;
-        case 533:
-            strategyName = "naxx";  // Naxxramas
-            break;
-        case 534:
-            strategyName = "hyjal";  // The Battle for Mount Hyjal (Hyjal Summit)
-            break;
-        case 543:
-            strategyName = "tbc-ramp";  // Hellfire Citadel: Hellfire Ramparts
-            break;
-        case 544:
-            strategyName = "magtheridon";  // Magtheridon's Lair
-            break;
-        case 546:
-            strategyName = "tbc-ub";  // Coilfang Reservoir: The Underbog
-            break;
-        case 548:
-            strategyName = "ssc";  // Serpentshrine Cavern
-            break;
-        case 550:
-            strategyName = "tempestkeep";  // Tempest Keep: The Eye
-            break;
-        case 556:
-            strategyName = "tbc-seth";  // Auchindoun: Sethekk Halls
-            break;
-        case 554:
-            strategyName = "tbc-mech";  // Tempest Keep: The Mechanar
-            break;
-        case 558:
-            strategyName = "tbc-ac";  // Auchindoun: Auchenai Crypts
-            break;
-        case 564:
-            strategyName = "blacktemple";  // Black Temple
-            break;
-        case 565:
-            strategyName = "gruulslair";  // Gruul's Lair
-            break;
-        case 568:
-            strategyName = "zulaman";  // Zul'Aman
-            break;
-        case 574:
-            strategyName = "wotlk-uk";  // Utgarde Keep
-            break;
-        case 575:
-            strategyName = "wotlk-up";  // Utgarde Pinnacle
-            break;
-        case 576:
-            strategyName = "wotlk-nex";  // The Nexus
-            break;
-        case 578:
-            strategyName = "wotlk-occ";  // The Oculus
-            break;
-        case 580:
-            strategyName = "sunwell";  // Sunwell Plateau
-            break;
-        case 585:
-            strategyName = "tbc-mgt";  // Magisters' Terrace
-            break;
-        case 595:
-            strategyName = "wotlk-cos";  // The Culling of Stratholme
-            break;
-        case 599:
-            strategyName = "wotlk-hos";  // Halls of Stone
-            break;
-        case 600:
-            strategyName = "wotlk-dtk";  // Drak'Tharon Keep
-            break;
-        case 601:
-            strategyName = "wotlk-an";  // Azjol-Nerub
-            break;
-        case 602:
-            strategyName = "wotlk-hol";  // Halls of Lightning
-            break;
-        case 603:
-            strategyName = "ulduar";  // Ulduar
-            break;
-        case 604:
-            strategyName = "wotlk-gd";  // Gundrak
-            break;
-        case 608:
-            strategyName = "wotlk-vh";  // Violet Hold
-            break;
-        case 615:
-            strategyName = "wotlk-os";  // Obsidian Sanctum
-            break;
-        case 616:
-            strategyName = "wotlk-eoe";  // Eye Of Eternity
-            break;
-        case 619:
-            strategyName = "wotlk-ok";  // Ahn'kahet: The Old Kingdom
-            break;
-        case 624:
-            strategyName = "voa";  // Vault of Archavon
-            break;
-        case 631:
-            strategyName = "icc";  // Icecrown Citadel
-            break;
-        case 632:
-            strategyName = "wotlk-fos";  // The Forge of Souls
-            break;
-        case 650:
-            strategyName = "wotlk-toc";  // Trial of the Champion
-            break;
-        case 658:
-            strategyName = "wotlk-pos";  // Pit of Saron
-            break;
-        case 724:
-            strategyName = "rs";  // Ruby Sanctum
-            break;
-        default:
-            break;
     }
 
     // Not tied to a map: every instance gets the wait, and a saved strategy list that lacks it gets it back here.
@@ -2016,17 +2018,19 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
         engines[BOT_STATE_NON_COMBAT]->addStrategy("wait for tank");
     }
 
-    if (strategyName.empty())
+    auto const it = instanceStrategies.find(mapId);
+    if (it == instanceStrategies.end())
     {
         SyncReactionInstanceStrategies();
         return;
     }
 
+    std::string const& strategyName = it->second;
     engines[BOT_STATE_COMBAT]->addStrategy(strategyName);
     engines[BOT_STATE_NON_COMBAT]->addStrategy(strategyName);
     SyncReactionInstanceStrategies();
 
-    if (tellMaster && !strategyName.empty())
+    if (tellMaster)
     {
         std::ostringstream out;
         out << "Added " << strategyName << " instance strategy";
@@ -2037,8 +2041,9 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
 void PlayerbotAI::SyncReactionInstanceStrategies()
 {
     bool changed = false;
-    for (std::string const& name : GetInstanceStrategies())
+    for (auto const& entry : GetInstanceStrategies())
     {
+        std::string const& name = entry.second;
         bool const wanted = HasStrategy(name, BOT_STATE_COMBAT) || HasStrategy(name, BOT_STATE_NON_COMBAT);
         if (wanted == reactionEngine->HasStrategy(name))
             continue;
@@ -2070,9 +2075,6 @@ bool PlayerbotAI::HasTargetExclusions() const
 bool PlayerbotAI::DoSpecificAction(std::string const name, Event event, bool silent, std::string const qualifier)
 {
     std::ostringstream out;
-    // The error messages below answer the player who sent the command, as the action itself does.
-    Player* const owner = event.getOwner();
-    ReplyScope const reply(this, owner && owner != bot);
 
     for (uint8 i = 0; i < BOT_STATE_MAX; i++)
     {
@@ -3206,7 +3208,7 @@ bool PlayerbotAI::SayToChannel(std::string const& msg, ChatChannelId const& chan
 
 bool PlayerbotAI::SayToParty(std::string const& msg)
 {
-    if (!bot->GetGroup() || IsSilenced())
+    if (!bot->GetGroup())
         return false;
 
     WorldPacket data;
@@ -3223,7 +3225,7 @@ bool PlayerbotAI::SayToParty(std::string const& msg)
 
 bool PlayerbotAI::SayToRaid(std::string const& msg)
 {
-    if (!bot->GetGroup() || !bot->GetGroup()->isRaidGroup() || IsSilenced())
+    if (!bot->GetGroup() || !bot->GetGroup()->isRaidGroup())
         return false;
 
     WorldPacket data;
@@ -3305,7 +3307,8 @@ bool PlayerbotAI::TellMasterNoFacing(std::string const text, PlayerbotSecurityLe
         masterBotAI = GET_PLAYERBOT_AI(master);
 
     if ((!master || (masterBotAI && !IsSelfBot(master))) &&
-        (sPlayerbotAIConfig.RandomBotSayWithoutMaster || HasStrategy("debug", BOT_STATE_NON_COMBAT)))
+        (sPlayerbotAIConfig.RandomBotSayWithoutMaster || HasStrategy("debug", BOT_STATE_NON_COMBAT)) &&
+        !IsSilenced())
     {
         bot->Say(text, (bot->GetTeamId() == TEAM_ALLIANCE ? LANG_COMMON : LANG_ORCISH));
         return true;
@@ -3336,7 +3339,7 @@ bool PlayerbotAI::TellMasterNoFacing(std::string const text, PlayerbotSecurityLe
 bool PlayerbotAI::TellError(std::string const text, PlayerbotSecurityLevel securityLevel)
 {
     Player* master = GetMaster();
-    if (!IsTellAllowed(securityLevel) || !master || GET_PLAYERBOT_AI(master))
+    if (!HasGameClientMaster() || !IsTellAllowed(securityLevel))
         return false;
 
     if (PlayerbotMgr* mgr = GET_PLAYERBOT_MGR(master))
@@ -3368,7 +3371,7 @@ bool PlayerbotAI::IsTellAllowed(PlayerbotSecurityLevel securityLevel)
 
 bool PlayerbotAI::IsSilenced() const
 {
-    return !_replyingToPlayer && engines[BOT_STATE_NON_COMBAT] && engines[BOT_STATE_NON_COMBAT]->SilencesChat();
+    return !_replyingToPlayer && aiObjectContext->GetValue<bool>("silent")->Get();
 }
 
 bool PlayerbotAI::TellMaster(std::ostringstream& stream, PlayerbotSecurityLevel securityLevel)
@@ -3432,12 +3435,6 @@ bool PlayerbotAI::HasAura(std::string const name, Unit* unit, bool maxStack, boo
     if (!IsValidUnit(unit))
         return false;
 
-    std::wstring wnamepart;
-    if (!Utf8toWStr(name, wnamepart))
-        return false;
-
-    wstrToLower(wnamepart);
-
     int auraAmount = 0;
 
     // Iterate through all aura types
@@ -3459,7 +3456,7 @@ bool PlayerbotAI::HasAura(std::string const name, Unit* unit, bool maxStack, boo
 
             // Check if the aura name matches
             std::string_view const auraName = spellInfo->SpellName[0];
-            if (auraName.empty() || auraName.length() != wnamepart.length() || !Utf8FitTo(auraName, wnamepart))
+            if (auraName.empty() || auraName.length() != name.length() || !StringEqualI(auraName, name))
                 continue;
 
             // Check if this is a valid aura for the bot
@@ -3518,12 +3515,6 @@ Aura* PlayerbotAI::GetAura(std::string const name, Unit* unit, bool checkIsOwner
     if (!IsValidUnit(unit))
         return nullptr;
 
-    std::wstring wnamepart;
-    if (!Utf8toWStr(name, wnamepart))
-        return nullptr;
-
-    wstrToLower(wnamepart);
-
     for (uint32 auraType = SPELL_AURA_BIND_SIGHT; auraType < TOTAL_AURAS; ++auraType)
     {
         Unit::AuraEffectList const& auras = unit->GetAuraEffectsByType((AuraType)auraType);
@@ -3536,10 +3527,10 @@ Aura* PlayerbotAI::GetAura(std::string const name, Unit* unit, bool checkIsOwner
             if (!spellInfo)
                 continue;
 
-            std::string const& auraName = spellInfo->SpellName[0];
+            std::string_view const auraName = spellInfo->SpellName[0];
 
             // Directly skip if name mismatch (both length and content)
-            if (auraName.empty() || auraName.length() != wnamepart.length() || !Utf8FitTo(auraName, wnamepart))
+            if (auraName.empty() || auraName.length() != name.length() || !StringEqualI(auraName, name))
                 continue;
 
             if (!IsRealAura(bot, aurEff, unit))
@@ -4675,15 +4666,18 @@ bool PlayerbotAI::HasAuraToDispel(Unit* target, uint32 dispelType)
             continue;
 
         Aura* aura = itr->second->GetBase();
-        if (!aura || aura->IsPassive() || aura->IsRemoved())
+        if (!aura)
+            continue;
+
+        SpellInfo const* spellInfo = aura->GetSpellInfo();
+        if (!spellInfo || spellInfo->Dispel != dispelType)
+            continue;
+
+        if (aura->IsPassive() || aura->IsRemoved())
             continue;
 
         if (sPlayerbotAIConfig.DispelAuraDuration && aura->GetDuration() &&
             aura->GetDuration() < (int32)sPlayerbotAIConfig.DispelAuraDuration)
-            continue;
-
-        SpellInfo const* spellInfo = aura->GetSpellInfo();
-        if (!spellInfo)
             continue;
 
         bool isPositiveSpell = spellInfo->IsPositive();
@@ -4693,7 +4687,7 @@ bool PlayerbotAI::HasAuraToDispel(Unit* target, uint32 dispelType)
         if (!isPositiveSpell && !isFriend)
             continue;
 
-        if (canDispel(spellInfo, dispelType))
+        if (canDispel(spellInfo))
             return true;
     }
 
@@ -4710,11 +4704,8 @@ inline int strcmpi(char const* s1, char const* s2)
 }
 #endif
 
-bool PlayerbotAI::canDispel(SpellInfo const* spellInfo, uint32 dispelType)
+bool PlayerbotAI::canDispel(SpellInfo const* spellInfo)
 {
-    if (spellInfo->Dispel != dispelType)
-        return false;
-
     if (!spellInfo->SpellName[0])
     {
         return true;
@@ -5119,19 +5110,28 @@ bool PlayerbotAI::AllowActive(ActivityType activityType)
 bool PlayerbotAI::AllowActivity(ActivityType activityType, bool checkNow)
 {
     const int activityIndex = static_cast<int>(activityType);
+    constexpr uint32 ACTIVITY_CACHE_BASE_MS = 4500;
+    constexpr uint32 ACTIVITY_CACHE_OFFSET_MS = 500;
+    uint32 const now = getMSTime();
 
-    if (!allowActiveCheckTimer[activityIndex])
-        allowActiveCheckTimer[activityIndex] = getMSTime();
+    if (!AllowActiveCheckStarted[activityIndex])
+    {
+        bool const allowed = AllowActive(activityType);
+        AllowActiveCached[activityIndex] = allowed;
+        AllowActiveCheckTimer[activityIndex] = now;
+        AllowActiveCheckStarted[activityIndex] = true;
+        return allowed;
+    }
 
     // 4500ms base + 0–499ms per-bot offset = 4500–4999ms, capping at just under 5 seconds
-    uint32 offset = bot->GetGUID().GetCounter() % 500;
+    uint32 offset = bot->GetGUID().GetCounter() % ACTIVITY_CACHE_OFFSET_MS;
 
-    if (!checkNow && getMSTime() < (allowActiveCheckTimer[activityIndex] + 4500 + offset))
-        return allowActive[activityIndex];
+    if (!checkNow && now - AllowActiveCheckTimer[activityIndex] < ACTIVITY_CACHE_BASE_MS + offset)
+        return AllowActiveCached[activityIndex];
 
     const bool allowed = AllowActive(activityType);
-    allowActive[activityIndex] = allowed;
-    allowActiveCheckTimer[activityIndex] = getMSTime();
+    AllowActiveCached[activityIndex] = allowed;
+    AllowActiveCheckTimer[activityIndex] = now;
 
     return allowed;
 }
@@ -5748,6 +5748,15 @@ float PlayerbotAI::GetRange(std::string const type)
     if (type == "melee")
         return sPlayerbotAIConfig.MeleeDistance;
 
+    if (type == "follow")
+        return sPlayerbotAIConfig.FollowDistance;
+
+    if (type == "guard")
+        return sPlayerbotAIConfig.SightDistance;
+
+    if (type == "attack")
+        return 0;
+
     return 0;
 }
 
@@ -5818,38 +5827,6 @@ Item* PlayerbotAI::FindPoison() const
 {
     return FindItemInInventory([](ItemTemplate const* pItemProto) -> bool
                                { return pItemProto->Class == ITEM_CLASS_CONSUMABLE && pItemProto->SubClass == 6; });
-}
-
-// Find Ammo
-Item* PlayerbotAI::FindAmmo() const
-{
-    // Get equipped ranged weapon
-    if (Item* rangedWeapon = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_RANGED))
-    {
-        uint32 weaponSubClass = rangedWeapon->GetTemplate()->SubClass;
-        uint32 requiredAmmoType = 0;
-
-        // Determine the correct ammo type based on the weapon
-        switch (weaponSubClass)
-        {
-            case ITEM_SUBCLASS_WEAPON_GUN:
-                requiredAmmoType = ITEM_SUBCLASS_BULLET;
-                break;
-            case ITEM_SUBCLASS_WEAPON_BOW:
-            case ITEM_SUBCLASS_WEAPON_CROSSBOW:
-                requiredAmmoType = ITEM_SUBCLASS_ARROW;
-                break;
-            default:
-                return nullptr;  // Not a ranged weapon that requires ammo
-        }
-
-        // Search inventory for the correct ammo type
-        return FindItemInInventory(
-            [requiredAmmoType](ItemTemplate const* pItemProto) -> bool
-            { return pItemProto->Class == ITEM_CLASS_PROJECTILE && pItemProto->SubClass == requiredAmmoType; });
-    }
-
-    return nullptr;  // No ranged weapon equipped
 }
 
 // Find Consumable
@@ -6503,6 +6480,193 @@ int32 PlayerbotAI::GetNearGroupMemberCount(float dis)
         }
     }
     return count;
+}
+
+bool PlayerbotAI::IsInDarkWater()
+{
+    if (!bot->IsInWorld() || !bot->IsAlive() || bot->IsInFlight() || bot->GetTransport() || bot->GetVehicle())
+        return false;
+
+    // Drop a target left on another map, or after a relocation that moved the bot away from it.
+    // Self-bot teleports are acknowledged by the client and do not visit HandleTeleportAck().
+    if (WaterEscape.Target != WorldPosition() &&
+        (WaterEscape.Target.GetMapId() != bot->GetMapId() ||
+         bot->GetExactDist(WaterEscape.Target) > DARK_WATER_TARGET_MAX_DISTANCE ||
+         (WaterEscape.Step != WorldPosition() && bot->GetExactDist(WaterEscape.Step) > DARK_WATER_TARGET_MAX_DISTANCE)))
+        WaterEscape = WaterEscapeState{};
+
+    if (WaterEscape.WaterCheckMs && GetMSTimeDiffToNow(WaterEscape.WaterCheckMs) < DARK_WATER_CACHE_MS)
+        return WaterEscape.InDarkWater;
+
+    // Use the liquid data that Player::ProcessTerrainStatusUpdate() uses for the fatigue bar.
+    // WorldObject keeps it current with the position data, so this costs no terrain query while
+    // the bot is on dry land. The fatigue bar only drains in authored dark water, not in deep
+    // water, so the flag alone is the right test.
+    bool const wasInDarkWater = WaterEscape.InDarkWater;
+    LiquidData const& liquid = bot->GetLiquidData();
+    WaterEscape.InDarkWater = (liquid.Flags & MAP_LIQUID_TYPE_DARK_WATER) != 0;
+    WaterEscape.WaterCheckMs = getMSTime();
+    if (WaterEscape.InDarkWater && !wasInDarkWater)
+        WaterEscape.EnteredDarkWater = true;
+    if (!WaterEscape.InDarkWater)
+    {
+        WaterEscape.Target = WorldPosition();
+        WaterEscape.Step = WorldPosition();
+        WaterEscape.BlockedTargets.clear();
+        WaterEscape.TargetCheckMs = 0;
+        WaterEscape.RelocateCheckMs = 0;
+        WaterEscape.StepSplineId = 0;
+        WaterEscape.Searched = false;
+        WaterEscape.EnteredDarkWater = false;
+    }
+    return WaterEscape.InDarkWater;
+}
+
+bool PlayerbotAI::ConsumeDarkWaterEntry()
+{
+    bool const entered = WaterEscape.EnteredDarkWater;
+    WaterEscape.EnteredDarkWater = false;
+    return entered;
+}
+
+bool PlayerbotAI::IsPositionInDarkWater(WorldObject const* object)
+{
+    if (!object || !object->GetMap())
+        return false;
+
+    // Use the full terrain query: a wreck or pier above the dark-water cell still takes fatigue,
+    // and Map::GetLiquidData alone can report no water there.
+    PositionFullTerrainStatus status;
+    object->GetMap()->GetFullTerrainStatusForPosition(
+        object->GetPhaseMask(), object->GetPositionX(), object->GetPositionY(), object->GetPositionZ(),
+        object->GetCollisionHeight(), status);
+    return (status.liquidInfo.Flags & MAP_LIQUID_TYPE_DARK_WATER) != 0;
+}
+
+bool PlayerbotAI::IsCorpseInDarkWater()
+{
+    // The core creates the Corpse on release, not on death. Before release the body is still at
+    // the death position, so use the player itself as the source.
+    if (Corpse* corpse = bot->GetCorpse())
+        return IsPositionInDarkWater(corpse);
+    if (bot->isDead())
+        return IsPositionInDarkWater(bot);
+    return false;
+}
+
+WorldPosition PlayerbotAI::FindDarkWaterEscapeTarget()
+{
+    // The way out is the nearest non-dark point: regular water or land. Scan rings from the bot
+    // outward so a 10 yd step ashore wins over a 200 yd swim; stop once no outer ring can hold a
+    // closer point. Water targets get a 15 yd outward buffer; land is already out of the water.
+    float const rings[] = {10.0f, 20.0f, 30.0f, 40.0f, 80.0f, 120.0f, 160.0f, 200.0f, 240.0f};
+    uint32 const directions = 16;
+    Map* map = bot->GetMap();
+    uint32 const phaseMask = bot->GetPhaseMask();
+
+    // Keep several recent rejections: two blocked exits can be far enough apart that keeping
+    // only the last one would let the next search pick the other again.
+    WaterEscape.BlockedTargets.erase(
+        std::remove_if(WaterEscape.BlockedTargets.begin(), WaterEscape.BlockedTargets.end(),
+                       [](std::pair<WorldPosition, uint32> const& blocked)
+                       { return GetMSTimeDiffToNow(blocked.second) >= DARK_WATER_BLOCKED_TARGET_MS; }),
+        WaterEscape.BlockedTargets.end());
+
+    // Resolve the surface the bot would occupy at a sample. Querying at the terrain floor
+    // misses the surface liquid layer and can accept a point that is still dark water.
+    auto surfaceZ = [map, phaseMask](float x, float y) -> float
+    {
+        float const groundZ = map->GetHeight(phaseMask, x, y, MAX_HEIGHT);
+        float const waterZ = map->GetWaterLevel(x, y);
+        if (waterZ != INVALID_HEIGHT && (groundZ == INVALID_HEIGHT || waterZ >= groundZ))
+            return waterZ;
+        return groundZ;
+    };
+
+    WorldPosition best{};
+    float bestDist = std::numeric_limits<float>::max();
+
+    for (float radius : rings)
+    {
+        // Candidates in this ring are at least `radius` away; a water candidate is farther after
+        // the buffer. Once the ring starts beyond the best point, no later ring can beat it.
+        if (best != WorldPosition() && radius > bestDist)
+            break;
+
+        for (uint32 i = 0; i < directions; ++i)
+        {
+            float const angle = float(i) * 2.0f * float(M_PI) / float(directions);
+            float x = bot->GetPositionX() + std::cos(angle) * radius;
+            float y = bot->GetPositionY() + std::sin(angle) * radius;
+
+            // Query at the sample's own surface, not at the bot's current Z: a point above the
+            // dark-water column would otherwise look like a valid exit.
+            float const queryZ = surfaceZ(x, y);
+            if (queryZ == INVALID_HEIGHT)
+                continue;
+
+            PositionFullTerrainStatus status;
+            map->GetFullTerrainStatusForPosition(bot->GetPhaseMask(), x, y, queryZ,
+                                                 bot->GetCollisionHeight(), status);
+            if (status.liquidInfo.Flags & MAP_LIQUID_TYPE_DARK_WATER)
+                continue;
+
+            bool const isWater = status.liquidInfo.Level != INVALID_HEIGHT &&
+                                 status.liquidInfo.Level > status.floorZ;
+            float z = isWater ? status.liquidInfo.Level : status.floorZ;
+            if (z == INVALID_HEIGHT)
+                continue;
+
+            if (isWater)
+            {
+                // Keep ~15 yd between the bot and the dark-water edge. The buffered point may be
+                // land or regular water; either is a valid escape target.
+                float const bx = x + std::cos(angle) * 15.0f;
+                float const by = y + std::sin(angle) * 15.0f;
+                float const bufferedQueryZ = surfaceZ(bx, by);
+                if (bufferedQueryZ == INVALID_HEIGHT)
+                    continue;
+
+                PositionFullTerrainStatus buffered;
+                map->GetFullTerrainStatusForPosition(bot->GetPhaseMask(), bx, by, bufferedQueryZ,
+                                                     bot->GetCollisionHeight(), buffered);
+                if (buffered.liquidInfo.Flags & MAP_LIQUID_TYPE_DARK_WATER)
+                    continue;
+
+                bool const bufferedIsWater = buffered.liquidInfo.Level != INVALID_HEIGHT &&
+                                             buffered.liquidInfo.Level > buffered.floorZ;
+                float const bufferedZ =
+                    bufferedIsWater ? buffered.liquidInfo.Level : buffered.floorZ;
+                if (bufferedZ == INVALID_HEIGHT)
+                    continue;
+
+                x = bx;
+                y = by;
+                z = bufferedZ;
+            }
+
+            WorldPosition const candidate(bot->GetMapId(), x, y, z);
+            bool blocked = false;
+            for (auto const& rejected : WaterEscape.BlockedTargets)
+            {
+                if (candidate.GetExactDist(rejected.first) < DARK_WATER_BLOCKED_TARGET_DISTANCE)
+                {
+                    blocked = true;
+                    break;
+                }
+            }
+            if (blocked)
+                continue;
+
+            float const d = bot->GetExactDist(candidate);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = candidate;
+            }
+        }
+    }
+    return best;
 }
 
 bool PlayerbotAI::CanMove()
