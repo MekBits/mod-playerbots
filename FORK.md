@@ -97,7 +97,7 @@ only if it also happens there. Like the original, this module needs the
 | Temple of Ahn'Qiraj: Vek'lor's warlock tank casts while he is passive | Vek'lor went to another player after a teleport | Not sent |
 | Temple of Ahn'Qiraj: damage dealers kill the Obsidian Nullifiers one at a time | They split their damage, and a Nullifier lived long enough to stun the raid. The boss exclusions of the original in the same function never ran and are removed | Not sent |
 | Naxxramas 40: Razuvious, Gluth and Kel'Thuzad | The strategies did not know the 40-player difficulty of mod-individual-progression | Not sent |
-| Naxxramas 40: the Four Horsemen | One tank per corner with a relief, and one Horseman at a time; nobody harms a Horseman that is not theirs to fight, so none is taken at the pull | Not sent |
+| Naxxramas 40: the Four Horsemen | One tank per corner with a relief, and one Horseman at a time; nobody harms a Horseman that is not theirs to fight, so none is taken at the pull. Those who wait in the middle move out of the marks of a spirit whose Horseman died away from his corner | Not sent |
 | Naxxramas 40: Thaddius | Half of the bots wait on the other platform before the pull, and each side fights the pet of its platform. The whole raid fought on one platform, and the other pet's Tesla coil killed it | Not sent |
 | Naxxramas 40: Sapphiron | In an air phase the bots stand more than 10 yd apart until the last Icebolt and then hide behind the nearest ice block; on the ground, melee keep out of his Cleave. The raid stood beside the blocks and in one heap | Not sent |
 

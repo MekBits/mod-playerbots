@@ -61,7 +61,9 @@ public:
     bool StaysOut() const;
 
     static Position Corner(uint8 corner);
-    static Position Safe();
+    static Position Middle();
+    // Where those who wait stand: the middle, or near it when a spirit's marks reach there.
+    Position Safe() const;
     // Where the raid of a corner gathers.
     Position Anchor(uint8 corner) const;
     Position HealerPost(uint8 corner) const;
@@ -71,6 +73,8 @@ private:
     std::vector<Player*> Members(bool (*role)(Player*)) const;
 
     std::array<ObjectGuid, CORNERS> _bosses;
+    std::array<ObjectGuid, CORNERS> _spirits;
+    uint32 _spiritsSearchedMs = 0;
     uint32 _searchedMs = 0;
     uint32 _sinceMs = 0;
     uint32 _retreatStacks = 4;
