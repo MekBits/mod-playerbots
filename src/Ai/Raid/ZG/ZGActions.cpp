@@ -42,7 +42,7 @@ bool BloodlordMandokirStopCausingThreatAction::isUseful()
 bool HighPriestVenoxisAvoidHolyWrathAction::Execute(Event /*event*/)
 {
     Position const* spot = ZulGurubHelpers::FindVenoxisWrathSpot(bot);
-    return spot && MoveTo(ZulGurubHelpers::ZG_MAP_ID, spot->GetPositionX(), spot->GetPositionY(), spot->GetPositionZ(),
+    return spot && MoveTo(MAP_ZUL_GURUB, spot->GetPositionX(), spot->GetPositionY(), spot->GetPositionZ(),
                           false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
 }
 

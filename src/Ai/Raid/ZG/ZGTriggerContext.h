@@ -16,38 +16,16 @@ public:
     RaidZulGurubTriggerContext()
     {
         // High Priest Thekal
-        creators["high priest thekal held member"] = &RaidZulGurubTriggerContext::high_priest_thekal_held_member;
+        Register<HighPriestThekalHeldMemberTrigger>("high priest thekal held member");
 
         // Bloodlord Mandokir
-        creators["bloodlord mandokir threatening gaze"] =
-            &RaidZulGurubTriggerContext::bloodlord_mandokir_threatening_gaze;
+        Register<BloodlordMandokirThreateningGazeTrigger>("bloodlord mandokir threatening gaze");
 
         // High Priest Venoxis
-        creators["high priest venoxis holy wrath"] = &RaidZulGurubTriggerContext::high_priest_venoxis_holy_wrath;
+        Register<HighPriestVenoxisHolyWrathTrigger>("high priest venoxis holy wrath");
 
         // Jin'do the Hexxer
-        creators["jin'do the hexxer totem or ward"] = &RaidZulGurubTriggerContext::jindo_the_hexxer_totem_or_ward;
-    }
-
-private:
-    static Trigger* high_priest_thekal_held_member(PlayerbotAI* botAI)
-    {
-        return new HighPriestThekalHeldMemberTrigger(botAI);
-    }
-
-    static Trigger* bloodlord_mandokir_threatening_gaze(PlayerbotAI* botAI)
-    {
-        return new BloodlordMandokirThreateningGazeTrigger(botAI);
-    }
-
-    static Trigger* high_priest_venoxis_holy_wrath(PlayerbotAI* botAI)
-    {
-        return new HighPriestVenoxisHolyWrathTrigger(botAI);
-    }
-
-    static Trigger* jindo_the_hexxer_totem_or_ward(PlayerbotAI* botAI)
-    {
-        return new JindoTheHexxerTotemOrWardTrigger(botAI);
+        Register<JindoTheHexxerTotemOrWardTrigger>("jin'do the hexxer totem or ward");
     }
 };
 

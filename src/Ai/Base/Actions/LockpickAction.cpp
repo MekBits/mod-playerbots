@@ -12,6 +12,7 @@
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "LockpickTargetValue.h"
+#include "LootObjectStack.h"
 #include "NearestGameObjects.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
@@ -75,17 +76,7 @@ bool IsClosedPickLock(GameObject const* go, Player* bot, uint32& requiredSkill)
     return false;
 }
 
-// LootObject::GetQuestLootReceivers of mod-playerbots#2794, which the pin does not have.
-std::vector<Player*> GetQuestLootReceivers(PlayerbotAI* botAI)
-{
-    Player* master = botAI->GetMaster();
-    if (!sPlayerbotAIConfig.SyncQuestWithPlayer || !IsRealPlayer(master) || !botAI->GetBot()->IsInSameRaidWith(master))
-        return {};
-
-    return botAI->GetRealPlayersInGroup();
-}
-
-// Bots leave a quest chest to the real players when quests are synced.
+// Bots leave a quest chest to the real players when quests are synced, as in LootObject::Refresh.
 bool IsQuestObjectOf(GameObject const* go, Player* bot, std::vector<Player*> const& questLootReceivers)
 {
     if (questLootReceivers.empty())
@@ -116,7 +107,7 @@ bool LockpickAction::Execute(Event event)
     Acore::GameObjectListSearcher<AnyGameObjectInObjectRangeCheck> searcher(bot, objects, check);
     Cell::VisitObjects(bot, searcher, LOCKPICK_RANGE);
 
-    std::vector<Player*> const questLootReceivers = GetQuestLootReceivers(botAI);
+    std::vector<Player*> const questLootReceivers = LootObject::GetQuestLootReceivers(bot);
     GameObject* nearest = nullptr;
     uint32 requiredSkill = 0;
     for (GameObject* go : objects)
@@ -226,6 +217,8 @@ bool PickLockTargetAction::Execute(Event /*event*/)
 bool PickLockTargetAction::GiveUp(LockpickTarget& target)
 {
     target.Clear();
+    // Only a command sets a lockpick target, so this answers it.
+    PlayerbotAI::ReplyScope const reply(botAI, GetMaster() && GetMaster() != bot);
     botAI->TellMasterNoFacing(PlayerbotTextMgr::instance().GetBotTextOrDefault("lockpick_failed",
                                                                                "I could not pick the lock.", {}));
     return false;

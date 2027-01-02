@@ -5,7 +5,6 @@
  */
 
 #include "PlayerbotRepository.h"
-#include "AccountBotPrefsHooks.h"
 #include "PlayerbotsDatabase.h"
 #include "AiObjectContext.h"
 
@@ -46,10 +45,6 @@ void PlayerbotRepository::Load(PlayerbotAI* botAI)
 
         botAI->GetAiObjectContext()->Load(values);
     }
-
-    // A saved "nc" list replaces the defaults, and with them the account's "silent".
-    if (MasterPrefersSilentBots(botAI->GetMaster()))
-        botAI->ChangeStrategy("+silent", BOT_STATE_NON_COMBAT);
 }
 
 void PlayerbotRepository::Save(PlayerbotAI* botAI)
@@ -70,12 +65,7 @@ void PlayerbotRepository::Save(PlayerbotAI* botAI)
     }
 
     SaveValue(trans, guid, "co", FormatStrategies("co", botAI->GetStrategies(BOT_STATE_COMBAT)));
-    std::vector<std::string> nonCombat = botAI->GetStrategies(BOT_STATE_NON_COMBAT);
-    // The account's choice adds "silent" at every reset; saved, it would outlive the choice.
-    if (MasterPrefersSilentBots(botAI->GetMaster()))
-        std::erase(nonCombat, "silent");
-
-    SaveValue(trans, guid, "nc", FormatStrategies("nc", nonCombat));
+    SaveValue(trans, guid, "nc", FormatStrategies("nc", botAI->GetStrategies(BOT_STATE_NON_COMBAT)));
     SaveValue(trans, guid, "dead", FormatStrategies("dead", botAI->GetStrategies(BOT_STATE_DEAD)));
 
     PlayerbotsDatabase.DirectCommitTransaction(trans);

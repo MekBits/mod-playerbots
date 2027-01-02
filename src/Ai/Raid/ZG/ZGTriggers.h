@@ -23,7 +23,7 @@ public:
 
     bool IsActive() final
     {
-        return EncounterHelpers::IsBossInProgress(bot, ZulGurubHelpers::ZG_MAP_ID, static_cast<uint32>(_boss)) &&
+        return EncounterHelpers::IsBossInProgress(bot, MAP_ZUL_GURUB, static_cast<uint32>(_boss)) &&
                IsActiveInEncounter();
     }
 

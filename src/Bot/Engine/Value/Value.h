@@ -316,7 +316,7 @@ private:
     // A cached unit can be deleted before the cache expires (a bot that leaves is deleted at once).
     Unit* FindCached();
 
-    ObjectGuid cachedGuid;
+    ObjectGuid _cachedGuid;
 };
 
 class CDPairCalculatedValue : public CalculatedValue<CreatureData const*>

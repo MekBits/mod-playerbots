@@ -13,64 +13,45 @@ only if it also happens there. Like the original, this module needs the
 
 | Change | Why | Upstream |
 |---|---|---|
-| Only a game master can use the bot command `cdebug` | A player could crash the server with it, and change the travel paths that all bots share | [#3204](https://github.com/mod-playerbots/mod-playerbots/pull/3204), merged after our base |
-| An event stores the sender of a command as a GUID | The server read freed memory when the sender had logged out | [#3174](https://github.com/mod-playerbots/mod-playerbots/pull/3174), merged after our base |
-| A strategy change keeps the chat commands that wait in the queue | The commands were lost | [#3172](https://github.com/mod-playerbots/mod-playerbots/pull/3172), open |
-| Instance strategies also run in the reaction engine | They did not see follow, go, summon and flee | [#3162](https://github.com/mod-playerbots/mod-playerbots/pull/3162), merged after our base |
-| Units are looked up again by GUID after a bot or player leaves | The server crashed | [#3185](https://github.com/mod-playerbots/mod-playerbots/pull/3185), merged after our base |
-| The Naxxramas boss helpers keep the GUID of the boss | The server read freed memory in a new instance | [#3186](https://github.com/mod-playerbots/mod-playerbots/pull/3186), merged after our base |
-| A lock protects the event cache of the random bots | Map threads read and filled it at the same time | Not sent |
-| A race without facial hair rows gets facial hair 0 | The server crashed at startup with a custom race | [#3153](https://github.com/mod-playerbots/mod-playerbots/pull/3153), merged after our base as a wider change |
-| `wait for attack time` refuses a number of more than two digits | A very long number crashed the server | Not sent |
-| A subgroup range in `@group` stops at the last subgroup | A huge range filled the memory | Not sent |
-| A bad action in a custom strategy line is skipped | A malformed `cs` line crashed the server | Not sent |
+| A lock protects the event cache of the random bots | Map threads read and filled it at the same time | [#3224](https://github.com/mod-playerbots/mod-playerbots/pull/3224), open |
+| `wait for attack time` refuses a number of more than two digits | A very long number crashed the server | [#3241](https://github.com/mod-playerbots/mod-playerbots/pull/3241), open |
+| A subgroup range in `@group` stops at the last subgroup | A huge range filled the memory | [#3242](https://github.com/mod-playerbots/mod-playerbots/pull/3242), open |
+| A bad action in a custom strategy line is skipped | A malformed `cs` line crashed the server | [#3243](https://github.com/mod-playerbots/mod-playerbots/pull/3243), open |
 
 ### Hooks for other modules
 
 | Change | Why | Upstream |
 |---|---|---|
-| `src/Bot/BotRosterHooks.h`: a module can own the gear, level and login of chosen bots | Does nothing when no module sets it | Not sent, except that `do` gives its action the sender: [#3168](https://github.com/mod-playerbots/mod-playerbots/pull/3168), merged after our base |
+| `src/Bot/BotRosterHooks.h`: a module can own the gear, level and login of chosen bots | Does nothing when no module sets it | Not sent |
 | `src/Bot/AccountBotPrefsHooks.h`: a module can choose silent bots for an account | Does nothing when no module sets it | Not sent |
 
 ### Commands
 
 | Change | Why | Upstream |
 |---|---|---|
-| Strategy `silent` (`nc +silent`) | Bots answer commands but say nothing on their own | [#3171](https://github.com/mod-playerbots/mod-playerbots/pull/3171), open |
+| `silent on`, `silent off` and `silent ?`, with `Playerbots.SilentByDefault` | Bots answer commands but say nothing on their own. The choice is saved for each bot | [#3171](https://github.com/mod-playerbots/mod-playerbots/pull/3171), open |
 | `Playerbots.SharedBotGuilds` | All players of the faction can log in the random bots of the listed guilds | [#2959](https://github.com/mod-playerbots/mod-playerbots/pull/2959), open |
 | `Playerbots.MaintenanceAllowGroup` | A player in the group can run `maintenance` on a random bot with another master | Not sent |
 | `ritual` | Bots summon the player with a meeting stone or Ritual of Summoning | [#3208](https://github.com/mod-playerbots/mod-playerbots/pull/3208), open |
-| `teleport` uses the nearest portal and keeps the strategy | Bots stopped following | [#3164](https://github.com/mod-playerbots/mod-playerbots/pull/3164), open. Goober portals: [#3207](https://github.com/mod-playerbots/mod-playerbots/pull/3207), merged after our base |
-| `lockpick` | A rogue bot opens the locked door or chest nearest to the player | [#3163](https://github.com/mod-playerbots/mod-playerbots/pull/3163), merged after our base |
-| `tank attack` starts the attack | The tank did not walk to the target | [#3193](https://github.com/mod-playerbots/mod-playerbots/pull/3193), merged after our base |
 | A tank keeps an ordered target that terrain hides | The tank walked back and forth | Not sent |
 | `summon` makes a tank forget its ordered target | The tank walked back to it after the summon | Not sent |
-| A bot that dies forgets your attack order | A revived bot went back to the target on its own and pulled it again | [#3188](https://github.com/mod-playerbots/mod-playerbots/pull/3188), merged after our base |
-| `set behind` and `tank face` keep the distance | Each step brought the bot closer to the enemy | [#3194](https://github.com/mod-playerbots/mod-playerbots/pull/3194), merged after our base |
 
 ### Gear and skills
 
 | Change | Why | Upstream |
 |---|---|---|
 | `Playerbots.LevelAppropriateBags` | Bots get bags that fit their level | Not sent |
-| A bot gets the new bag when its old bag is destroyed | The slot stayed empty | [#3205](https://github.com/mod-playerbots/mod-playerbots/pull/3205), open |
-| `maintenance` gives the reagents of every class spell the bot knows | The list was fixed | [#3137](https://github.com/mod-playerbots/mod-playerbots/pull/3137), merged after our base |
-| Spells taught by an item need the level and skill of the item | Bots had Cold Weather Flying too early | [#3169](https://github.com/mod-playerbots/mod-playerbots/pull/3169), merged after our base |
-| A bot keeps the effects of its talents after `init` | A bear druid became a cat | [#3197](https://github.com/mod-playerbots/mod-playerbots/pull/3197), merged after our base |
-| A druid with a cat spec deals damage before it has Cat Form | It was treated as a tank | [#3206](https://github.com/mod-playerbots/mod-playerbots/pull/3206), open |
 
 ### Classes
 
 | Change | Why | Upstream |
 |---|---|---|
-| Warriors do not repeat Battle Shout under a stronger Blessing of Might | The shout was refused each time | [#2866](https://github.com/mod-playerbots/mod-playerbots/pull/2866), merged after our base, by brighton-chi |
-| Shamans share totems and place Tremor Totem against fear | Shamans placed the same totems | [#3166](https://github.com/mod-playerbots/mod-playerbots/pull/3166), open. Four creatures of mod-individual-progression are only here |
+| Four creatures of mod-individual-progression count as fear casters for Tremor Totem | The list of the original does not know them | Not sent |
 
 ### Battlegrounds
 
 | Change | Why | Upstream |
 |---|---|---|
-| `Playerbots.BattlegroundBotsFollowMaster` | A player's own bots stay with the player | [#2994](https://github.com/mod-playerbots/mod-playerbots/pull/2994), open |
 | A random bot follows on command, and no following bot rides off a cliff | It left to play the objective | Not sent |
 | A following bot takes banners while its player stands still, and scores the flag when its master is there | It ignored them, or stayed at a banner while the player rode on | Not sent |
 | Bots without the `bg` strategy also fill a real player's battleground | Places stayed empty | Not sent |
@@ -88,21 +69,19 @@ only if it also happens there. Like the original, this module needs the
 | Change | Why | Upstream |
 |---|---|---|
 | Zul'Gurub: a stronger hold on Thekal and his zealots | It replaces upstream's rule for the three | Not sent |
-| Zul'Gurub: Mandokir, Venoxis and Jin'do | Bots did not handle these mechanics | Not sent, except Mandokir's gaze: [#2996](https://github.com/mod-playerbots/mod-playerbots/pull/2996), merged after our base |
-| Blackwing Lair: the Wyrmguards before Ebonroc | The player pulls and the bots take stations | [#3020](https://github.com/mod-playerbots/mod-playerbots/pull/3020), merged after our base |
+| Zul'Gurub: Venoxis and Jin'do | Bots did not handle these mechanics | Not sent |
 | Blackwing Lair: a human tank may hold several Wyrmguards | The damage dealers waited for the 20 s limit | Not sent |
 | Blackwing Lair: bots hide from Chromaggus' breaths | A breath hits everyone he can see | Not sent |
-| Onyxia: bots attack the whelps in the level 60 air phase | mod-individual-progression uses another creature | Not sent |
 | Ruins of Ahn'Qiraj: Kurinnaxx, Ayamiss, Moam and Ossirian | Bots did not handle these mechanics | Not sent |
 | Temple of Ahn'Qiraj: Vek'lor's warlock tank casts while he is passive | Vek'lor went to another player after a teleport | Not sent |
 | Temple of Ahn'Qiraj: damage dealers kill the Obsidian Nullifiers one at a time | They split their damage, and a Nullifier lived long enough to stun the raid. The boss exclusions of the original in the same function never ran and are removed | Not sent |
 | Naxxramas 40: Razuvious, Gluth and Kel'Thuzad | The strategies did not know the 40-player difficulty of mod-individual-progression | Not sent |
 | Naxxramas 40: the Four Horsemen | One tank per corner with a relief, and one Horseman at a time; nobody harms a Horseman that is not theirs to fight, so none is taken at the pull | Not sent |
-| Naxxramas 40: Thaddius | Half of the bots wait on the other platform before the pull, and each side fights the pet of its platform. The whole raid fought on one platform, and the other pet's Tesla coil killed it | Not sent |
-| Naxxramas 40: Sapphiron | In an air phase the bots stand more than 10 yd apart until the last Icebolt and then hide behind the nearest ice block; on the ground, melee keep out of his Cleave. The raid stood beside the blocks and in one heap | Not sent |
+| Naxxramas 40: Thaddius | Half of the bots wait on the other platform before the pull, and each side fights the pet of its platform; at a Polarity Shift ranged bots stand with the melee of their side. The whole raid fought on one platform, and the other pet's Tesla coil killed it | Not sent |
+| Naxxramas 40: Sapphiron | In an air phase the bots stand more than 10 yd apart until the last Icebolt and then hide behind the player frozen in the nearest ice block; on the ground, melee keep out of his Cleave. The raid stood beside the blocks and in one heap | Not sent |
+| Kel'Thuzad: the ranged spread over four rings | From the 17th ranged on, bots stood inside each other's Mana Detonation | [#3223](https://github.com/mod-playerbots/mod-playerbots/pull/3223), open |
 
-"Merged after our base" means that upstream has the change, but not in the version this branch
-starts from. The code of an open pull request can differ from the code here.
+The code of an open pull request can differ from the code here.
 
 The settings are in `conf/playerbots.conf.dist`.
 

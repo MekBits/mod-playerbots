@@ -15,13 +15,7 @@ class VanillaDungeonBlackrockSpireTriggerContext : public NamedObjectContext<Tri
 public:
     VanillaDungeonBlackrockSpireTriggerContext()
     {
-        creators["drakkisath tank swap"] = &VanillaDungeonBlackrockSpireTriggerContext::drakkisath_tank_swap;
-    }
-
-private:
-    static Trigger* drakkisath_tank_swap(PlayerbotAI* botAI)
-    {
-        return new BlackrockSpireDrakkisathTankSwapTrigger(botAI);
+        Register<BlackrockSpireDrakkisathTankSwapTrigger>("drakkisath tank swap");
     }
 };
 

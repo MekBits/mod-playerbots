@@ -8,6 +8,7 @@
 #define PLAYERBOTS_NAXXBOSSHELPER_H
 
 #include "AiObject.h"
+#include "AreaDefines.h"
 #include "EventMap.h"
 #include "GameObject.h"
 #include "Group.h"
@@ -30,13 +31,11 @@
 
 class Aura;
 
-const uint32 NAXX_MAP_ID = 533;
-
 // mod-individual-progression runs its 40-man Naxxramas as 10-man heroic, a difficulty WotLK Naxxramas does not have.
 inline bool IsNaxx40(Player const* bot)
 {
     Map const* map = bot->FindMap();
-    return map && map->GetId() == NAXX_MAP_ID && map->GetDifficulty() == RAID_DIFFICULTY_10MAN_HEROIC;
+    return map && map->GetId() == MAP_NAXXRAMAS && map->GetDifficulty() == RAID_DIFFICULTY_10MAN_HEROIC;
 }
 
 template <class BossAiType>
@@ -93,9 +92,6 @@ protected:
     EventMap* _event_map = nullptr;
     uint32 _timer = 0;
 };
-
-// The helpers below live in triggers and actions, which outlive the instance of the boss.
-// They keep the GUID of the boss. The pointer is valid only in the tick in which UpdateBossAI() found it.
 
 // Heigan the Unclean ("safety dance").
 //
@@ -188,13 +184,11 @@ private:
     uint32 _phaseElapsedMs = 0;
 };
 
-class KelthuzadBossHelper : public AiObject
+// A boss helper that keeps no state but the boss.
+class NamedBossHelper : public AiObject
 {
 public:
-    KelthuzadBossHelper(PlayerbotAI* botAI) : AiObject(botAI) {}
-    const std::pair<float, float> center = {3716.19f, -5106.58f};
-    const std::pair<float, float> tank_pos = {3709.19f, -5104.86f};
-    const std::pair<float, float> assist_tank_pos = {3746.05f, -5112.74f};
+    NamedBossHelper(PlayerbotAI* botAI, std::string const& bossName) : AiObject(botAI), _bossName(bossName) {}
     bool UpdateBossAI()
     {
         if (!bot->IsInCombat())
@@ -205,11 +199,33 @@ public:
             Reset();
 
         if (!_unit)
-            _unit = AI_VALUE2(Unit*, "find target", "kel'thuzad");
+            _unit = AI_VALUE2(Unit*, "find target", _bossName);
 
         _unitGuid = _unit ? _unit->GetGUID() : ObjectGuid::Empty;
         return _unit != nullptr;
     }
+
+protected:
+    Unit* _unit = nullptr;
+
+private:
+    void Reset()
+    {
+        _unit = nullptr;
+        _unitGuid.Clear();
+    }
+
+    std::string _bossName;
+    ObjectGuid _unitGuid;
+};
+
+class KelthuzadBossHelper : public NamedBossHelper
+{
+public:
+    KelthuzadBossHelper(PlayerbotAI* botAI) : NamedBossHelper(botAI, "kel'thuzad") {}
+    const std::pair<float, float> center = {3716.19f, -5106.58f};
+    const std::pair<float, float> tank_pos = {3709.19f, -5104.86f};
+    const std::pair<float, float> assist_tank_pos = {3746.05f, -5112.74f};
     bool IsPhaseOne() { return _unit && _unit->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE); }
     bool IsPhaseTwo() { return _unit && !_unit->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE); }
     Unit* GetAnyShadowFissure()
@@ -226,47 +242,12 @@ public:
         }
         return shadow_fissure;
     }
-
-private:
-    void Reset()
-    {
-        _unit = nullptr;
-        _unitGuid.Clear();
-    }
-
-    Unit* _unit = nullptr;
-    ObjectGuid _unitGuid;
 };
 
-class RazuviousBossHelper : public AiObject
+class RazuviousBossHelper : public NamedBossHelper
 {
 public:
-    RazuviousBossHelper(PlayerbotAI* botAI) : AiObject(botAI) {}
-    bool UpdateBossAI()
-    {
-        if (!bot->IsInCombat())
-            Reset();
-
-        _unit = botAI->GetUnit(_unitGuid);
-        if (_unitGuid && (!_unit || !_unit->IsAlive()))
-            Reset();
-
-        if (!_unit)
-            _unit = AI_VALUE2(Unit*, "find target", "instructor razuvious");
-
-        _unitGuid = _unit ? _unit->GetGUID() : ObjectGuid::Empty;
-        return _unit != nullptr;
-    }
-
-private:
-    void Reset()
-    {
-        _unit = nullptr;
-        _unitGuid.Clear();
-    }
-
-    Unit* _unit = nullptr;
-    ObjectGuid _unitGuid;
+    RazuviousBossHelper(PlayerbotAI* botAI) : NamedBossHelper(botAI, "instructor razuvious") {}
 };
 
 class SapphironBossHelper : public AiObject
@@ -554,37 +535,12 @@ private:
     uint32 _combat_start_ms = 0;
 };
 
-class LoathebBossHelper : public AiObject
+class LoathebBossHelper : public NamedBossHelper
 {
 public:
     const std::pair<float, float> mainTankPos = {2877.57f, -3967.00f};
     const std::pair<float, float> rangePos = {2896.96f, -3980.61f};
-    LoathebBossHelper(PlayerbotAI* botAI) : AiObject(botAI) {}
-    bool UpdateBossAI()
-    {
-        if (!bot->IsInCombat())
-            Reset();
-
-        _unit = botAI->GetUnit(_unitGuid);
-        if (_unitGuid && (!_unit || !_unit->IsAlive()))
-            Reset();
-
-        if (!_unit)
-            _unit = AI_VALUE2(Unit*, "find target", "loatheb");
-
-        _unitGuid = _unit ? _unit->GetGUID() : ObjectGuid::Empty;
-        return _unit != nullptr;
-    }
-
-private:
-    void Reset()
-    {
-        _unit = nullptr;
-        _unitGuid.Clear();
-    }
-
-    Unit* _unit = nullptr;
-    ObjectGuid _unitGuid;
+    LoathebBossHelper(PlayerbotAI* botAI) : NamedBossHelper(botAI, "loatheb") {}
 };
 
 class FourHorsemenBossHelper : public AiObject

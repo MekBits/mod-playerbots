@@ -4,20 +4,19 @@
  * or (at your option) any later version.
  */
 
-#ifndef PLAYERBOTS_MOVETOTRAVELTARGETACTION_H
-#define PLAYERBOTS_MOVETOTRAVELTARGETACTION_H
+#ifndef PLAYERBOTS_SILENTACTION_H
+#define PLAYERBOTS_SILENTACTION_H
 
-#include "MovementActions.h"
+#include "Action.h"
 
 class PlayerbotAI;
 
-class MoveToTravelTargetAction : public MovementAction
+class SilentAction : public Action
 {
 public:
-    MoveToTravelTargetAction(PlayerbotAI* botAI) : MovementAction(botAI, "move to travel target") {}
+    SilentAction(PlayerbotAI* botAI) : Action(botAI, "silent") {}
 
     bool Execute(Event event) override;
-    bool isUseful() override;
 };
 
 #endif

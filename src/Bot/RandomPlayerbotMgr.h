@@ -164,6 +164,7 @@ public:
     uint32 GetTradeDiscount(Player* bot, Player* master);
     void Refresh(Player* bot);
     void RandomTeleportForLevel(Player* bot);
+    void RandomTeleportForLevel(Player* bot, bool allowHearth);
     void RandomTeleportGrindForLevel(Player* bot);
     void RandomTeleportForRpg(Player* bot);
     uint32 GetMaxAllowedBotCount();
@@ -209,7 +210,6 @@ public:
 
     // Account type management
     void AssignAccountTypes();
-    bool IsAccountType(uint32 accountId, uint8 accountType);
     bool IsAddClassAccount(uint32 accountId) const;
 
 protected:

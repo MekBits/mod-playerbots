@@ -10,6 +10,7 @@
 #include "PlayerbotFactory.h"
 #include "RandomPlayerbotMgr.h"
 #include "SharedDefines.h"
+#include "SpellInfo.h"
 #include "SpellMgr.h"
 
 bool AutoMaintenanceOnLevelupAction::Execute(Event /*event*/)
@@ -28,6 +29,9 @@ void AutoMaintenanceOnLevelupAction::AutoTeleportForLevel()
         return;
 
     if (botAI->HasGameClientMaster())
+        return;
+
+    if (bot->GetTransport())
         return;
 
     sRandomPlayerbotMgr.RandomTeleportForLevel(bot);
