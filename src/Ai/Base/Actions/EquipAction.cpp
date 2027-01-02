@@ -45,13 +45,22 @@ bool EquipAction::EquipItem(Item* item)
     ItemTemplate const* itemProto = item->GetTemplate();
 
     std::string const announcement = RequestEquip(item);
-    if (announcement.empty() || !IsWorn(itemGuid, itemProto))
+    if (announcement.empty())
+        return true;
+
+    if (!IsWorn(itemGuid, itemProto))
         return false;
 
     if (botAI->AnnouncesOwnActions())
         botAI->TellMaster(announcement);
 
     return true;
+}
+
+bool EquipAction::CanChangeGear(Player* bot)
+{
+    return bot->IsAlive() && !bot->IsInCombat() && !bot->IsNonMeleeSpellCast(false) &&
+           !bot->HasUnitState(UNIT_STATE_STUNNED);
 }
 
 bool EquipAction::IsWorn(ObjectGuid itemGuid, ItemTemplate const* itemProto) const
@@ -396,12 +405,11 @@ bool EquipUpgradesPacketAction::Execute(Event event)
             return false;
     }
 
+    // The trigger "equip upgrades pending" runs the check again when the bot can change gear.
+    bool const canChangeGear = CanChangeGear(bot);
+    SET_AI_VALUE(bool, "equip upgrades pending", !canChangeGear);
     if (!bot->IsAlive())
         return false;
-
-    // The core refuses a change of gear in these states. The check outside combat finds the items again.
-    bool const canChangeGear =
-        !bot->IsInCombat() && !bot->IsNonMeleeSpellCast(false) && !bot->HasUnitState(UNIT_STATE_STUNNED);
 
     GuidVector upgrades;
     for (Item const* item : SelectInventoryUpgrades())

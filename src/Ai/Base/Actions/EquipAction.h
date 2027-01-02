@@ -23,9 +23,11 @@ public:
     bool Execute(Event event) override;
     void EquipItems(ItemIds ids);
     ItemIds SelectInventoryItemsToEquip();
+    // False when dead, in combat, casting or stunned.
+    static bool CanChangeGear(Player* bot);
 
 protected:
-    // Returns true when the bot wears the item afterwards.
+    // Returns false when the core refused the equip.
     bool EquipItem(Item* item);
     std::vector<Item*> SelectInventoryUpgrades();
 
