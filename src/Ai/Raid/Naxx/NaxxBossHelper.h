@@ -367,7 +367,7 @@ public:
             if (!member || member->GetMap() != bot->GetMap() || member->GetExactDist2d(block) > BLOCK_REACH)
                 continue;
 
-            bool const iced = member->HasAura(NaxxSpellIds::SPELL_ICEBOLT_TRIGGER);
+            bool const iced = NaxxSpellIds::HasAnyAura(member, {NaxxSpellIds::Icebolt10, NaxxSpellIds::Icebolt25});
             if (!iced && member->IsAlive())
                 continue;
 
