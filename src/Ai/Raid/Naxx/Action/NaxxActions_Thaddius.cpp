@@ -50,10 +50,16 @@ bool ThaddiusAttackNearestPetAction::Execute(Event /*event*/)
 bool ThaddiusTakePlatformAction::Execute(Event /*event*/)
 {
     Position spot;
-    if (!helper.GetWaitingSpot(spot) || bot->GetExactDist2d(&spot) <= 4.0f)
+    if (!helper.GetWaitingSpot(spot))
         return false;
 
-    return MoveTo(NAXX_MAP_ID, spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ());
+    // The ground is looked up from above: the shortest path to the spot ends on the floor under the platform.
+    float x = spot.GetPositionX(), y = spot.GetPositionY(), z = spot.GetPositionZ() + 2.0f;
+    bot->UpdateAllowedPositionZ(x, y, z);
+    if (bot->GetExactDist(x, y, z) <= 4.0f)
+        return false;
+
+    return MoveTo(NAXX_MAP_ID, x, y, z);
 }
 
 bool ThaddiusMoveToPlatformAction::isUseful() { return true; }
