@@ -978,4 +978,12 @@ public:
     bool IsActive() override;
 };
 
+class EquipUpgradesPendingTrigger : public Trigger
+{
+public:
+    EquipUpgradesPendingTrigger(PlayerbotAI* botAI) : Trigger(botAI, "equip upgrades pending") {}
+
+    bool IsActive() override;
+};
+
 #endif

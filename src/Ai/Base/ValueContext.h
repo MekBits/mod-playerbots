@@ -179,6 +179,7 @@ public:
         creators["has aggro"] = &ValueContext::has_aggro;
         creators["mounted"] = &ValueContext::mounted;
         creators["custom_glyphs"] = &ValueContext::custom_glyphs;   // Added for custom glyphs
+        creators["equip upgrades pending"] = &ValueContext::equip_upgrades_pending;
 
         creators["can loot"] = &ValueContext::can_loot;
         creators["loot target"] = &ValueContext::loot_target;
@@ -619,6 +620,10 @@ private:
     static UntypedValue* custom_glyphs(PlayerbotAI* botAI)
     {
         return new ManualSetValue<bool>(botAI, false, "custom_glyphs");
+    }
+    static UntypedValue* equip_upgrades_pending(PlayerbotAI* botAI)
+    {
+        return new ManualSetValue<bool>(botAI, false, "equip upgrades pending");
     }
     static UntypedValue* wait_for_attack_time(PlayerbotAI* botAI) { return new WaitForAttackTimeValue(botAI); }
     static UntypedValue* combat_start_time(PlayerbotAI* botAI) { return new CombatStartTimeValue(botAI); }

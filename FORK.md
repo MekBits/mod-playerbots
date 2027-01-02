@@ -47,6 +47,7 @@ only if it also happens there. Like the original, this module needs the
 | `summon` makes a tank forget its ordered target | The tank walked back to it after the summon | Not sent |
 | A bot that dies forgets your attack order | A revived bot went back to the target on its own and pulled it again | [#3188](https://github.com/mod-playerbots/mod-playerbots/pull/3188), merged after our base |
 | `set behind` and `tank face` keep the distance | Each step brought the bot closer to the enemy | [#3194](https://github.com/mod-playerbots/mod-playerbots/pull/3194), merged after our base |
+| `Playerbots.AggregateReplies` | With 1, the bots of a player join equal whispers into one system line ("39/39 bots: Following") with the names of the bots that did not give that answer. This covers the answers to a command in a group channel and the whispers that no command asked for ("Hello", the instance strategy line). A bot then reports an item that it equips or uses only when a player asked for it. Answers to a whispered command and the addon route (`#a`) do not change, except that a command whispered while the same bot's group round is still open (up to 3 s) can be joined into the line | Not sent |
 
 ### Gear and skills
 
@@ -58,6 +59,9 @@ only if it also happens there. Like the original, this module needs the
 | Spells taught by an item need the level and skill of the item | Bots had Cold Weather Flying too early | [#3169](https://github.com/mod-playerbots/mod-playerbots/pull/3169), merged after our base |
 | A bot keeps the effects of its talents after `init` | A bear druid became a cat | [#3197](https://github.com/mod-playerbots/mod-playerbots/pull/3197), merged after our base |
 | A druid with a cat spec deals damage before it has Cat Form | It was treated as a tank | [#3206](https://github.com/mod-playerbots/mod-playerbots/pull/3206), open |
+| A bot does not try to equip an item it cannot use, and does not repeat an equip that the core refused | A Unique weapon in the bags skipped the skill check. The bot tried it about every 40 s and said "I don't have necessary skill" each time | Not sent |
+| "Equipping" is said only when the bot wears the item. A bot does not change gear on its own in combat, during a cast, when stunned or when dead (ammo still goes on unless dead); it checks again when it can | The text came also when the core refused, together with the error | Not sent |
+| One rule for the bag that a new bag replaces: an empty slot, else the smallest normal bag, never a quiver, soul bag or profession bag, never the bag that holds the new bag | The decision and the action looked at different slots, a quiver could be replaced, and a swap from inside the replaced bag was refused and repeated | Not sent |
 
 ### Classes
 

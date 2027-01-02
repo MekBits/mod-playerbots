@@ -405,6 +405,16 @@ Playerbots.PassiveDelay = 10000
 # Minimum delay between repeating actions (chat messages, emotes etc)
 Playerbots.RepeatDelay = 2000
 
+# Join the equal whispers that the bots of a player send at the same time into one system line
+# With 1, a command in a group channel gets one line for each answer, for example "39/39 bots: Following",
+# with the names of the bots that did not give that answer. An answer from one bot stays a whisper, and so does
+# each answer to a whispered command. One exception: the answer to a command whispered while the same bot's
+# group round is still open (up to 3 seconds) can be joined into the line. Whispers that no command asked for
+# are joined in the same way after a wait of 2 to 6 seconds. A bot then reports an item that it equips or uses
+# only when a player asked for it.
+# Default: 0 (each bot whispers each text)
+Playerbots.AggregateReplies = 0
+
 # Delay timers
 Playerbots.ErrorDelay = 100
 Playerbots.RpgDelay = 10000

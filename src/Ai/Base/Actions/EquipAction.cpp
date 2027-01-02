@@ -31,29 +31,6 @@ void EquipAction::EquipItems(ItemIds ids)
     }
 }
 
-// Return bagslot with smalest bag.
-uint8 EquipAction::GetSmallestBagSlot()
-{
-    int8 curBag = 0;
-    uint32 curSlots = 0;
-    for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
-    {
-        Bag const* const pBag = (Bag*)bot->GetItemByPos(INVENTORY_SLOT_BAG_0, bag);
-        if (pBag)
-        {
-            if (curBag > 0 && curSlots < pBag->GetBagSize())
-                continue;
-
-            curBag = bag;
-            curSlots = pBag->GetBagSize();
-        }
-        else
-            return bag;
-    }
-
-    return curBag;
-}
-
 void EquipAction::EquipItem(FindItemVisitor* visitor)
 {
     IterateItems(visitor);
@@ -62,10 +39,41 @@ void EquipAction::EquipItem(FindItemVisitor* visitor)
         EquipItem(*items.begin());
 }
 
-void EquipAction::EquipItem(Item* item)
+bool EquipAction::EquipItem(Item* item)
 {
-    uint8 bagIndex = item->GetBagSlot();
-    uint8 slot = item->GetSlot();
+    ObjectGuid const itemGuid = item->GetGUID();
+    ItemTemplate const* itemProto = item->GetTemplate();
+
+    std::string const announcement = RequestEquip(item);
+    if (announcement.empty())
+        return true;
+
+    if (!IsWorn(itemGuid, itemProto))
+        return false;
+
+    if (botAI->AnnouncesOwnActions())
+        botAI->TellMaster(announcement);
+
+    return true;
+}
+
+bool EquipAction::CanChangeGear(Player* bot)
+{
+    return bot->IsAlive() && !bot->IsInCombat() && !bot->IsNonMeleeSpellCast(false) &&
+           !bot->HasUnitState(UNIT_STATE_STUNNED);
+}
+
+bool EquipAction::IsWorn(ObjectGuid itemGuid, ItemTemplate const* itemProto) const
+{
+    if (itemProto->InventoryType == INVTYPE_AMMO)
+        return bot->GetUInt32Value(PLAYER_AMMO_ID) == itemProto->ItemId;
+
+    Item const* item = bot->GetItemByGuid(itemGuid);
+    return item && (item->IsEquipped() || Player::IsBagPos(item->GetPos()));
+}
+
+std::string EquipAction::RequestEquip(Item* item)
+{
     ItemTemplate const* itemProto = item->GetTemplate();
     uint32 itemId = itemProto->ItemId;
     uint8 invType = itemProto->InventoryType;
@@ -74,30 +82,19 @@ void EquipAction::EquipItem(Item* item)
     if (invType == INVTYPE_AMMO)
     {
         bot->SetAmmo(itemId);
-        std::ostringstream out;
-        out << "equipping " << chat->FormatItem(itemProto);
-        botAI->TellMaster(out);
-        return;
+        return "equipping " + chat->FormatItem(itemProto);
     }
 
-    // Handle bags first
-    bool equippedBag = false;
     if (itemProto->Class == ITEM_CLASS_CONTAINER)
     {
-        // Attempt to equip as a bag
-        uint8 newBagSlot = GetSmallestBagSlot();
+        uint8 const newBagSlot = ItemUsageValue::FindBagSlotForNewBag(bot, item);
+        if (newBagSlot == NULL_SLOT)
+            return {};
 
-        if (newBagSlot > 0)
-        {
-            uint16 src = ((bagIndex << 8) | slot);
-            uint16 dst = ((INVENTORY_SLOT_BAG_0 << 8) | newBagSlot);
-            bot->SwapItem(src, dst);
-            equippedBag = true;
-        }
+        bot->SwapItem(item->GetPos(), (INVENTORY_SLOT_BAG_0 << 8) | newBagSlot);
+        return "Equipping " + chat->FormatItem(itemProto);
     }
 
-    // If we didn't equip as a bag, try to equip as gear
-    if (!equippedBag)
     {
         // Ranged weapons aren't handled by the rest of the weapon equip logic
         // Handle them early here to avoid issues.
@@ -111,10 +108,7 @@ void EquipAction::EquipItem(Item* item)
             nicePacket.Read();
             bot->GetSession()->HandleAutoEquipItemSlotOpcode(nicePacket);
 
-            std::ostringstream out;
-            out << "Equipping " << chat->FormatItem(itemProto) << " in ranged slot";
-            botAI->TellMaster(out);
-            return;
+            return "Equipping " + chat->FormatItem(itemProto) + " in ranged slot";
         }
 
         uint8 dstSlot = botAI->FindEquipSlot(itemProto, NULL_SLOT, true);
@@ -226,15 +220,16 @@ void EquipAction::EquipItem(Item* item)
                     nicePacket.Read();
                     bot->GetSession()->HandleAutoEquipItemSlotOpcode(nicePacket);
 
-                    std::ostringstream moveMsg;
-                    moveMsg << "Main hand upgrade found. Moving " << chat->FormatItem(oldMHProto) << " to offhand";
-                    botAI->TellMaster(moveMsg);
+                    if (botAI->AnnouncesOwnActions() &&
+                        bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND) == mainHandItem)
+                    {
+                        std::ostringstream moveMsg;
+                        moveMsg << "Main hand upgrade found. Moving " << chat->FormatItem(oldMHProto) << " to offhand";
+                        botAI->TellMaster(moveMsg);
+                    }
                 }
 
-                std::ostringstream out;
-                out << "Equipping " << chat->FormatItem(itemProto) << " in main hand";
-                botAI->TellMaster(out);
-                return;
+                return "Equipping " + chat->FormatItem(itemProto) + " in main hand";
             }
 
             // Priority 2: If not better than main hand, check if better than offhand
@@ -248,15 +243,12 @@ void EquipAction::EquipItem(Item* item)
                 nicePacket.Read();
                 bot->GetSession()->HandleAutoEquipItemSlotOpcode(nicePacket);
 
-                std::ostringstream out;
-                out << "Equipping " << chat->FormatItem(itemProto) << " in offhand";
-                botAI->TellMaster(out);
-                return;
+                return "Equipping " + chat->FormatItem(itemProto) + " in offhand";
             }
             else
             {
                 // No improvement, do nothing
-                return;
+                return {};
             }
         }
 
@@ -297,7 +289,7 @@ void EquipAction::EquipItem(Item* item)
 
                     // Early return if new item is not better than either equipped item
                     if (!betterThanFirst && !betterThanSecond)
-                        return;
+                        return {};
 
                     if (betterThanFirst && betterThanSecond)
                     {
@@ -328,17 +320,24 @@ void EquipAction::EquipItem(Item* item)
         }
     }
 
-    std::ostringstream out;
-    out << "Equipping " << chat->FormatItem(itemProto);
-    botAI->TellMaster(out);
+    return "Equipping " + chat->FormatItem(itemProto);
 }
 
 ItemIds EquipAction::SelectInventoryItemsToEquip()
 {
+    ItemIds items;
+    for (Item const* item : SelectInventoryUpgrades())
+        items.insert(item->GetTemplate()->ItemId);
+
+    return items;
+}
+
+std::vector<Item*> EquipAction::SelectInventoryUpgrades()
+{
     CollectItemsVisitor visitor;
     IterateItems(&visitor, ITERATE_ITEMS_IN_BAGS);
 
-    ItemIds items;
+    std::vector<Item*> items;
     for (auto i = visitor.items.begin(); i != visitor.items.end(); ++i)
     {
         Item* item = *i;
@@ -364,7 +363,7 @@ ItemIds EquipAction::SelectInventoryItemsToEquip()
 
         ItemUsage usage = AI_VALUE2(ItemUsage, "item upgrade", itemUsageParam);
         if (usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE || usage == ITEM_USAGE_BAD_EQUIP)
-            items.insert(itemId);
+            items.push_back(item);
     }
     return items;
 }
@@ -402,12 +401,33 @@ bool EquipUpgradesPacketAction::Execute(Event event)
         p >> itemId;
 
         ItemTemplate const* item = sObjectMgr->GetItemTemplate(itemId);
-        if (item->InventoryType == INVTYPE_NON_EQUIP)
+        if (!item || item->InventoryType == INVTYPE_NON_EQUIP)
             return false;
     }
 
-    ItemIds items = SelectInventoryItemsToEquip();
-    EquipItems(items);
+    // The trigger "equip upgrades pending" runs the check again when the bot can change gear.
+    bool const canChangeGear = CanChangeGear(bot);
+    SET_AI_VALUE(bool, "equip upgrades pending", !canChangeGear);
+    if (!bot->IsAlive())
+        return false;
+
+    GuidVector upgrades;
+    for (Item const* item : SelectInventoryUpgrades())
+        upgrades.push_back(item->GetGUID());
+
+    for (ObjectGuid const itemGuid : upgrades)
+    {
+        if (_refusedItems.count(itemGuid))
+            continue;
+
+        Item* item = bot->GetItemByGuid(itemGuid);
+        if (!item || (!canChangeGear && item->GetTemplate()->InventoryType != INVTYPE_AMMO))
+            continue;
+
+        if (!EquipItem(item))
+            _refusedItems.insert(itemGuid);
+    }
+
     return true;
 }
 

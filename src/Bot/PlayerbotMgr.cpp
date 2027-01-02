@@ -30,6 +30,7 @@
 #include "Playerbots.h"
 #include "RandomPlayerbotMgr.h"
 #include "SharedDefines.h"
+#include "Timer.h"
 #include "WorldSession.h"
 #include "WorldSessionMgr.h"
 #include <algorithm>
@@ -1607,6 +1608,7 @@ void PlayerbotMgr::UpdateAIInternal(uint32 elapsed, bool /*minimal*/)
 {
     SetNextCheckDelay(sPlayerbotAIConfig.ReactDelay);
     CheckTellErrors(elapsed);
+    FlushReplies();
 }
 
 void PlayerbotMgr::HandleCommand(uint32 type, std::string const text)
@@ -1845,6 +1847,36 @@ void PlayerbotMgr::CheckTellErrors(uint32 /*elapsed*/)
     }
 
     errors.clear();
+}
+
+void PlayerbotMgr::FlushReplies()
+{
+    uint32 const now = getMSTime();
+
+    std::vector<BotReplyAggregator::Bot> groupBots;
+    Group* const group = _replies.HasReadyNotices(now) ? master->GetGroup() : nullptr;
+    for (GroupReference* ref = group ? group->GetFirstMember() : nullptr; ref; ref = ref->next())
+    {
+        Player* const member = ref->GetSource();
+        PlayerbotAI* const memberAI = member ? GET_PLAYERBOT_AI(member) : nullptr;
+        if (memberAI && memberAI->GetMaster() == master)
+            groupBots.emplace_back(member->GetGUID().GetRawValue(), member->GetName());
+    }
+
+    for (BotReplyLine const& line : _replies.Collect(now, groupBots))
+    {
+        if (!line.whisperFrom)
+        {
+            ChatHandler(master->GetSession()).SendSysMessage(line.text);
+            continue;
+        }
+
+        // The bot can be offline now, so the packet uses the saved GUID and name.
+        WorldPacket data;
+        ChatHandler::BuildChatPacket(data, CHAT_MSG_WHISPER, LANG_UNIVERSAL, ObjectGuid(line.whisperFrom), {},
+                                     line.text, CHAT_TAG_NONE, line.whisperName);
+        master->SendDirectMessage(&data);
+    }
 }
 
 void PlayerbotsMgr::AddPlayerbotData(Player* player, bool isBotAI)

@@ -7,6 +7,7 @@
 #include "GenericTriggers.h"
 #include "Corpse.h"
 #include "CreatureAI.h"
+#include "EquipAction.h"
 #include "GenericBuffUtils.h"
 #include "IdlePacks.h"
 #include "ItemVisitors.h"
@@ -716,4 +717,9 @@ bool NewPetTrigger::IsActive()
 bool ForceRebuffPendingTrigger::IsActive()
 {
     return botAI->forceRebuff.IsPending();
+}
+
+bool EquipUpgradesPendingTrigger::IsActive()
+{
+    return AI_VALUE(bool, "equip upgrades pending") && EquipAction::CanChangeGear(bot);
 }
