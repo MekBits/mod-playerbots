@@ -58,6 +58,9 @@ only if it also happens there. Like the original, this module needs the
 | Spells taught by an item need the level and skill of the item | Bots had Cold Weather Flying too early | [#3169](https://github.com/mod-playerbots/mod-playerbots/pull/3169), merged after our base |
 | A bot keeps the effects of its talents after `init` | A bear druid became a cat | [#3197](https://github.com/mod-playerbots/mod-playerbots/pull/3197), merged after our base |
 | A druid with a cat spec deals damage before it has Cat Form | It was treated as a tank | [#3206](https://github.com/mod-playerbots/mod-playerbots/pull/3206), open |
+| A bot does not try to equip an item it cannot use, and does not repeat an equip that the core refused | A Unique weapon in the bags skipped the skill check. The bot tried it about every 40 s and said "I don't have necessary skill" each time | Not sent |
+| "Equipping" is said only when the bot wears the item. A bot does not change gear on its own in combat, during a cast or when dead | The text came also when the core refused, together with the error | Not sent |
+| One rule for the bag that a new bag replaces: an empty slot, else the smallest normal bag, never a quiver, soul bag or profession bag, never the bag that holds the new bag | The decision and the action looked at different slots, a quiver could be replaced, and a swap from inside the replaced bag was refused and repeated | Not sent |
 
 ### Classes
 

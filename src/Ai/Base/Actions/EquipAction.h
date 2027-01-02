@@ -24,10 +24,16 @@ public:
     void EquipItems(ItemIds ids);
     ItemIds SelectInventoryItemsToEquip();
 
+protected:
+    // Returns true when the bot wears the item afterwards.
+    bool EquipItem(Item* item);
+    std::vector<Item*> SelectInventoryUpgrades();
+
 private:
     void EquipItem(FindItemVisitor* visitor);
-    uint8 GetSmallestBagSlot();
-    void EquipItem(Item* item);
+    // Asks the core to equip the item. Returns the text for the master, or nothing when the bot made no attempt.
+    std::string RequestEquip(Item* item);
+    bool IsWorn(ObjectGuid itemGuid, ItemTemplate const* itemProto) const;
 };
 
 class EquipUpgradesPacketAction : public EquipAction
@@ -36,6 +42,10 @@ public:
     explicit EquipUpgradesPacketAction(PlayerbotAI* botAI, std::string const name = "equip upgrades packet action") : EquipAction(botAI, name) {}
 
     bool Execute(Event event) override;
+
+private:
+    // Items the core refused. The bot does not try them again.
+    GuidSet _refusedItems;
 };
 
 class EquipUpgradeAction : public EquipAction

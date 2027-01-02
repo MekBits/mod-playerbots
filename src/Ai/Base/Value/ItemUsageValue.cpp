@@ -252,10 +252,12 @@ ItemUsage ItemUsageValue::QueryItemUsageForEquip(ItemTemplate const* itemProto, 
 
     uint16 dest;
     InventoryResult result = botAI->CanEquipItem(NULL_SLOT, dest, pItem, true, true);
+    // The carry limit ends the check above before it reads the skills and reputation of the bot.
+    bool const isUsable = result != EQUIP_ERR_CANT_CARRY_MORE_OF_THIS || bot->CanUseItem(pItem, true) == EQUIP_ERR_OK;
     pItem->RemoveFromUpdateQueueOf(bot);
     delete pItem;
 
-    if (result != EQUIP_ERR_OK && result != EQUIP_ERR_CANT_CARRY_MORE_OF_THIS)
+    if (!isUsable || (result != EQUIP_ERR_OK && result != EQUIP_ERR_CANT_CARRY_MORE_OF_THIS))
         return ITEM_USAGE_NONE;
 
     // Check if unique items are equipped or not
@@ -283,10 +285,12 @@ ItemUsage ItemUsageValue::QueryItemUsageForEquip(ItemTemplate const* itemProto, 
         if (itemProto->SubClass != ITEM_SUBCLASS_CONTAINER)
             return ITEM_USAGE_NONE;  // Todo add logic for non-bag containers. We want to look at professions/class and
                                      // only replace if non-bag is larger than bag.
-        if (GetSmallestBagSize() >= itemProto->ContainerSlots)
+        uint8 const bagSlot = FindBagSlotForNewBag(bot, bot->GetItemByEntry(itemProto->ItemId));
+        if (bagSlot == NULL_SLOT)
             return ITEM_USAGE_NONE;
 
-        return ITEM_USAGE_EQUIP;
+        Bag const* oldBag = bot->GetBagByPos(bagSlot);
+        return !oldBag || oldBag->GetBagSize() < itemProto->ContainerSlots ? ITEM_USAGE_EQUIP : ITEM_USAGE_NONE;
     }
 
     if (itemProto->Class == ITEM_CLASS_WEAPON && itemProto->SubClass == ITEM_SUBCLASS_WEAPON_MISC)
@@ -575,26 +579,32 @@ Bag* ItemUsageValue::GetEquippedQuiver(Player* bot)
     return nullptr;
 }
 
-// Return smaltest bag size equipped
-uint32 ItemUsageValue::GetSmallestBagSize()
+uint8 ItemUsageValue::FindBagSlotForNewBag(Player* bot, Item const* newBag)
 {
-    int8 curSlot = 0;
-    uint32 curSlots = 0;
-    for (uint8 bag = INVENTORY_SLOT_BAG_START + 1; bag < INVENTORY_SLOT_BAG_END; ++bag)
+    uint8 smallestSlot = NULL_SLOT;
+    uint32 smallestSize = 0;
+    for (uint8 slot = INVENTORY_SLOT_BAG_START; slot < INVENTORY_SLOT_BAG_END; ++slot)
     {
-        if (Bag const* pBag = (Bag*)bot->GetItemByPos(INVENTORY_SLOT_BAG_0, bag))
-        {
-            if (curSlot > 0 && curSlots < pBag->GetBagSize())
-                continue;
+        Bag const* bag = bot->GetBagByPos(slot);
+        if (!bag)
+            return slot;
 
-            curSlot = pBag->GetSlot();
-            curSlots = pBag->GetBagSize();
+        ItemTemplate const* proto = bag->GetTemplate();
+        if (proto->Class != ITEM_CLASS_CONTAINER || proto->SubClass != ITEM_SUBCLASS_CONTAINER)
+            continue;
+
+        // The core refuses to put a bag into the slot of the bag that holds it.
+        if (newBag && newBag->GetBagSlot() == slot)
+            continue;
+
+        if (smallestSlot == NULL_SLOT || bag->GetBagSize() < smallestSize)
+        {
+            smallestSlot = slot;
+            smallestSize = bag->GetBagSize();
         }
-        else
-            return 0;
     }
 
-    return curSlots;
+    return smallestSlot;
 }
 
 bool ItemUsageValue::IsItemUsefulForQuest(Player* player, ItemTemplate const* proto)
