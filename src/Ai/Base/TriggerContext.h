@@ -174,6 +174,7 @@ public:
         creators["unknown dungeon"] = &TriggerContext::unknown_dungeon;
 
         creators["random bot update"] = &TriggerContext::random_bot_update_trigger;
+        creators["equip upgrades pending"] = &TriggerContext::equip_upgrades_pending;
         creators["no non bot players around"] = &TriggerContext::no_non_bot_players_around;
         creators["new player nearby"] = &TriggerContext::new_player_nearby;
         creators["no rpg target"] = &TriggerContext::no_rpg_target;
@@ -414,6 +415,7 @@ private:
     static Trigger* pet_attack(PlayerbotAI* botAI) { return new PetAttackTrigger(botAI); }
     static Trigger* has_attackers(PlayerbotAI* botAI) { return new HasAttackersTrigger(botAI); }
     static Trigger* random_bot_update_trigger(PlayerbotAI* botAI) { return new RandomBotUpdateTrigger(botAI); }
+    static Trigger* equip_upgrades_pending(PlayerbotAI* botAI) { return new EquipUpgradesPendingTrigger(botAI); }
     static Trigger* no_non_bot_players_around(PlayerbotAI* botAI) { return new NoNonBotPlayersAroundTrigger(botAI); }
     static Trigger* new_player_nearby(PlayerbotAI* botAI) { return new NewPlayerNearbyTrigger(botAI); }
     static Trigger* bg_waiting(PlayerbotAI* botAI) { return new BgWaitingTrigger(botAI); }
