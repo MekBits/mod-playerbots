@@ -82,8 +82,8 @@ bool SapphironFlightPositionAction::Execute(Event /*event*/)
 
     if (IsNaxx40(bot))
     {
-        if (GameObject* block = helper.GetCoverBlock())
-            return MoveBehindIceBlock(block);
+        if (WorldObject* cover = helper.GetCover())
+            return MoveBehindCover(cover);
 
         return MoveToSpreadSpot();
     }
@@ -99,16 +99,16 @@ bool SapphironFlightPositionAction::Execute(Event /*event*/)
     return false;
 }
 
-bool SapphironFlightPositionAction::MoveBehindIceBlock(GameObject* block)
+bool SapphironFlightPositionAction::MoveBehindCover(WorldObject* cover)
 {
     Unit* boss = AI_VALUE2(Unit*, "find target", "sapphiron");
-    if (!boss)
+    if (!boss || cover == bot)
         return false;
 
-    // The breath spares who stands within 2 yd of the line from him through the block, at most 10 yd behind it.
-    float const angle = boss->GetAngle(block);
-    float const x = block->GetPositionX() + cos(angle) * 3.0f;
-    float const y = block->GetPositionY() + sin(angle) * 3.0f;
+    // The breath spares who stands within 2 yd of the line from him through the frozen player, at most 10 yd behind.
+    float const angle = boss->GetAngle(cover);
+    float const x = cover->GetPositionX() + cos(angle) * 3.0f;
+    float const y = cover->GetPositionY() + sin(angle) * 3.0f;
     if (bot->GetExactDist2d(x, y) <= 0.5f)
         return false;
 

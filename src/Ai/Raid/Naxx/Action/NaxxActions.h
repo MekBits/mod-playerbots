@@ -206,7 +206,7 @@ public:
 
 protected:
     SapphironBossHelper helper;
-    bool MoveBehindIceBlock(GameObject* block);
+    bool MoveBehindCover(WorldObject* cover);
     bool MoveToSpreadSpot();
     bool MoveToNearestIcebolt();
 };

@@ -277,6 +277,7 @@ public:
     const float GENERIC_HEIGHT = 137.29f;
     // mod-individual-progression's 40-player fight: three Icebolts in each air phase
     static constexpr uint32 GO_ICE_BLOCK = 181247, SPELL_FROST_BREATH = 30101, ICEBOLTS = 3;
+    static constexpr float BLOCK_REACH = 8.0f;
     SapphironBossHelper(PlayerbotAI* botAI) : AiObject(botAI) {}
     bool UpdateBossAI()
     {
@@ -304,10 +305,10 @@ public:
     }
     bool IsPhaseGround() { return _unit && !_unit->IsFlying(); }
     bool IsPhaseFlight() { return _unit && _unit->IsFlying(); }
-    // Naxxramas 40: the ice block to hide behind, once the last Icebolt is cast. An Icebolt also hits everybody
-    // within 10 yd of its target, so the raid stays spread until then. The block shelters even after the player in
-    // it died, when the Icebolt aura is gone: look for the block, not for the aura.
-    GameObject* GetCoverBlock()
+    // Naxxramas 40: whom to hide behind, once the last Icebolt is cast. An Icebolt also hits everybody within 10 yd
+    // of its target, so the raid stays spread until then. The breath measures its shelter from the frozen player,
+    // alive or dead, who may stand a few yards from his block: the block appears where he was a moment later.
+    WorldObject* GetCover()
     {
         if (!IsPhaseFlight() || !IsNaxx40(bot))
             return nullptr;
@@ -332,10 +333,13 @@ public:
         if (blocks.size() < ICEBOLTS && !breath && getMSTimeDiff(_firstBlockMs, now) < 4000)
             return nullptr;
 
-        GameObject* nearest = nullptr;
+        WorldObject* nearest = nullptr;
         for (GameObject* block : blocks)
-            if (!nearest || bot->GetExactDist2d(block) < bot->GetExactDist2d(nearest))
-                nearest = block;
+        {
+            WorldObject* cover = FrozenAt(block);
+            if (!nearest || bot->GetExactDist2d(cover) < bot->GetExactDist2d(nearest))
+                nearest = cover;
+        }
 
         return nearest;
     }
@@ -346,6 +350,36 @@ public:
             return false;
 
         return _unit->IsWithinMeleeRange(bot, 8.0f) && _unit->HasInArc(float(M_PI), bot);
+    }
+    // The player frozen in this block, or the block when nobody is found: the nearest with the Icebolt on him, else
+    // the nearest dead one, who has lost the aura.
+    WorldObject* FrozenAt(GameObject* block)
+    {
+        Group* group = bot->GetGroup();
+        if (!group)
+            return block;
+
+        Player* frozen = nullptr;
+        Player* dead = nullptr;
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+        {
+            Player* member = ref->GetSource();
+            if (!member || member->GetMap() != bot->GetMap() || member->GetExactDist2d(block) > BLOCK_REACH)
+                continue;
+
+            bool const iced = member->HasAura(NaxxSpellIds::SPELL_ICEBOLT_TRIGGER);
+            if (!iced && member->IsAlive())
+                continue;
+
+            Player*& best = iced ? frozen : dead;
+            if (!best || member->GetExactDist2d(block) < best->GetExactDist2d(block))
+                best = member;
+        }
+
+        if (frozen)
+            return frozen;
+
+        return dead ? static_cast<WorldObject*>(dead) : block;
     }
     bool JustLanded()
     {
