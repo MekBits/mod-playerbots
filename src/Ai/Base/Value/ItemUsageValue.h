@@ -56,7 +56,6 @@ protected:
     ParsedItemUsage GetItemIdFromQualifier();
 
 private:
-    uint32 GetSmallestBagSize();
     bool IsItemUsefulForQuest(Player* player, ItemTemplate const* proto);
     bool IsStartQuestItemUsefulFor(Player* player, ItemTemplate const* proto);
     bool IsItemNeededForSkill(ItemTemplate const* proto);
@@ -75,6 +74,11 @@ public:
     bool IsBestPoison(ItemTemplate const* proto);
 
     static Bag* GetEquippedQuiver(Player* bot);
+    /**
+     * The bag slot for a new bag: an empty slot, else the smallest normal bag. NULL_SLOT when there is none.
+     * Special bags (quiver, soul bag, profession bag) and the bag that holds newBag are not replaced.
+     */
+    static uint8 FindBagSlotForNewBag(Player* bot, Item const* newBag);
     static std::vector<uint32> SpellsUsingItem(uint32 itemId, Player* bot);
     /** True for any spell with a spell family, and one without (Inferno) in the skill line of a class. */
     static bool IsClassSpell(SpellInfo const* spellInfo);
