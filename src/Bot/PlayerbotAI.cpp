@@ -1174,6 +1174,14 @@ void PlayerbotAI::HandleCommand(uint32 type, std::string const text, Player* fro
         fromPlayer->SendDirectMessage(&data);
         return;
     }
+
+    // The answers to a command in a group channel can become one line for all bots.
+    if (type != CHAT_MSG_WHISPER)
+    {
+        if (BotReplyAggregator* const replies = GetMasterReplies())
+            replies->MarkAsked({bot->GetGUID().GetRawValue(), bot->GetName()}, getMSTime());
+    }
+
     bool const allowedCommand = IsAllowedCommand(filtered);
 
     PlayerbotSecurityLevel const requiredLevel =
@@ -3324,13 +3332,50 @@ bool PlayerbotAI::TellMasterNoFacing(std::string const text, PlayerbotSecurityLe
         if (currentChat.second - time(nullptr) >= 1)
             type = currentChat.first;
 
+        if (type == CHAT_MSG_WHISPER && AggregateTell(text))
+            return true;
+
         WorldPacket data;
         ChatHandler::BuildChatPacket(data, type == CHAT_MSG_ADDON ? CHAT_MSG_PARTY : type,
                                      type == CHAT_MSG_ADDON ? LANG_ADDON : LANG_UNIVERSAL, bot, nullptr, text.c_str());
         master->SendDirectMessage(&data);
     }
+    else if (BotReplyAggregator* const replies = GetMasterReplies())
+    {
+        replies->MarkAnswered(bot->GetGUID().GetRawValue(), getMSTime());
+    }
 
     return true;
+}
+
+BotReplyAggregator* PlayerbotAI::GetMasterReplies()
+{
+    Player* const master = GetMaster();
+    if (!sPlayerbotAIConfig.AggregateReplies || !master || GET_PLAYERBOT_AI(master))
+        return nullptr;
+
+    PlayerbotMgr* const mgr = GET_PLAYERBOT_MGR(master);
+    return mgr ? &mgr->GetReplies() : nullptr;
+}
+
+bool PlayerbotAI::AggregateTell(std::string const& text)
+{
+    BotReplyAggregator* const replies = GetMasterReplies();
+    // The debug lines keep their order and their time.
+    if (!replies || HasStrategy("debug", BOT_STATE_NON_COMBAT))
+        return false;
+
+    BotReplyAggregator::Bot const self(bot->GetGUID().GetRawValue(), bot->GetName());
+    if (_replyingToPlayer)
+        return replies->AddReply(self, text, getMSTime());
+
+    replies->AddNotice(self, text, getMSTime());
+    return true;
+}
+
+bool PlayerbotAI::AnnouncesOwnActions() const
+{
+    return !sPlayerbotAIConfig.AggregateReplies || _replyingToPlayer;
 }
 
 bool PlayerbotAI::TellError(std::string const text, PlayerbotSecurityLevel securityLevel)
@@ -3340,7 +3385,10 @@ bool PlayerbotAI::TellError(std::string const text, PlayerbotSecurityLevel secur
         return false;
 
     if (PlayerbotMgr* mgr = GET_PLAYERBOT_MGR(master))
+    {
         mgr->TellError(bot->GetName(), text);
+        mgr->GetReplies().MarkAnswered(bot->GetGUID().GetRawValue(), getMSTime());
+    }
 
     return false;
 }

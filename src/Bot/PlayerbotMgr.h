@@ -7,6 +7,7 @@
 #ifndef PLAYERBOTS_PLAYERBOTMGR_H
 #define PLAYERBOTS_PLAYERBOTMGR_H
 
+#include "BotReplyAggregator.h"
 #include "ObjectGuid.h"
 #include "Player.h"
 #include "PlayerbotAIBase.h"
@@ -89,6 +90,8 @@ public:
     void TellError(std::string const botName, std::string const text);
 
     Player* GetMaster() const { return master; };
+    // The whispers of the bots of the master that wait for one joined line (Playerbots.AggregateReplies).
+    BotReplyAggregator& GetReplies() { return _replies; }
 
     void SaveToDB();
 
@@ -102,6 +105,9 @@ protected:
     void CheckTellErrors(uint32 elapsed);
 
 private:
+    void FlushReplies();
+
+    BotReplyAggregator _replies;
     Player* const master;
     PlayerBotErrorMap errors;
     time_t lastErrorTell;

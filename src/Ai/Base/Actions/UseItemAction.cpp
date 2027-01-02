@@ -436,7 +436,9 @@ bool UseItemAction::UseItem(Item* item, ObjectGuid goGuid, Item* itemTarget, Uni
             ? PlayerbotTextMgr::instance().GetBotTextOrDefault("use_item_on_target", "Using %item on %target",
                                                                {{"%item", itemText}, {"%target", targetText}})
             : PlayerbotTextMgr::instance().GetBotTextOrDefault("use_item", "Using %item", {{"%item", itemText}});
-    botAI->TellMasterNoFacing(useText);
+    if (botAI->AnnouncesOwnActions())
+        botAI->TellMasterNoFacing(useText);
+
     bot->GetSession()->HandleUseItemOpcode(packet);
     return true;
 }

@@ -30,6 +30,7 @@
 
 class Action;
 class AiObjectContext;
+class BotReplyAggregator;
 class Creature;
 class Engine;
 class ExternalEventHelper;
@@ -489,6 +490,8 @@ public:
     bool TellMasterNoFacing(std::string const text,
                             PlayerbotSecurityLevel securityLevel = PLAYERBOT_SECURITY_ALLOW_ALL);
     bool TellError(std::string const text, PlayerbotSecurityLevel securityLevel = PLAYERBOT_SECURITY_ALLOW_ALL);
+    // False when the bot must not tell the master about an item that it equipped or used by itself.
+    bool AnnouncesOwnActions() const;
     bool SayToGuild(std::string const& msg);
     bool SayToWorld(std::string const& msg);
     bool SayToChannel(std::string const& msg, ChatChannelId const& chanId);
@@ -674,6 +677,10 @@ private:
     // True when a strategy silences the bot and the bot does not answer a player.
     bool IsSilenced() const;
     bool _replyingToPlayer = false;
+    // The reply aggregator of the master, or nullptr when the bot must whisper each text itself.
+    BotReplyAggregator* GetMasterReplies();
+    // Gives a whisper for the master to the reply aggregator. Returns false when the bot must whisper the text.
+    bool AggregateTell(std::string const& text);
     void UpdateAIGroupMaster();
     Item* FindItemInInventory(std::function<bool(ItemTemplate const*)> checkItem) const;
     void ForEachItemInInventory(std::function<bool(Item* item, ItemTemplate const* proto)> visit) const;

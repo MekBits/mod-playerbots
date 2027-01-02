@@ -48,7 +48,9 @@ bool EquipAction::EquipItem(Item* item)
     if (announcement.empty() || !IsWorn(itemGuid, itemProto))
         return false;
 
-    botAI->TellMaster(announcement);
+    if (botAI->AnnouncesOwnActions())
+        botAI->TellMaster(announcement);
+
     return true;
 }
 
@@ -209,7 +211,8 @@ std::string EquipAction::RequestEquip(Item* item)
                     nicePacket.Read();
                     bot->GetSession()->HandleAutoEquipItemSlotOpcode(nicePacket);
 
-                    if (bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND) == mainHandItem)
+                    if (botAI->AnnouncesOwnActions() &&
+                        bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND) == mainHandItem)
                     {
                         std::ostringstream moveMsg;
                         moveMsg << "Main hand upgrade found. Moving " << chat->FormatItem(oldMHProto) << " to offhand";

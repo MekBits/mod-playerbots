@@ -118,6 +118,7 @@ bool PlayerbotAIConfig::Initialize()
     PassiveDelay = sConfigMgr->GetOption<int32>("Playerbots.PassiveDelay", 10000);
     RepeatDelay = sConfigMgr->GetOption<int32>("Playerbots.RepeatDelay", 2000);
     ErrorDelay = sConfigMgr->GetOption<int32>("Playerbots.ErrorDelay", 100);
+    AggregateReplies = sConfigMgr->GetOption<bool>("Playerbots.AggregateReplies", false);
     RpgDelay = sConfigMgr->GetOption<int32>("Playerbots.RpgDelay", 10000);
     SitDelay = sConfigMgr->GetOption<int32>("Playerbots.SitDelay", 20000);
     ReturnDelay = sConfigMgr->GetOption<int32>("Playerbots.ReturnDelay", 2000);
