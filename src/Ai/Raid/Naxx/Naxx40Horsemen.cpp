@@ -402,11 +402,13 @@ Position Naxx40Horsemen::Middle() { return Position(2521.0f, -2948.0f, FLOOR_Z);
 Position Naxx40Horsemen::Safe() const
 {
     Position const middle = Middle();
-    std::vector<std::pair<Position, float>> spirits;
+    // Where marks are cast from: a spirit where it stands, a living Horseman in his corner.
+    std::vector<std::pair<Position, float>> sources;
+    bool spirits = false;
     for (uint8 corner = 0; corner < CORNERS; ++corner)
     {
         Unit* spirit = botAI->GetUnit(_spirits[corner]);
-        if (!spirit)
+        if (!spirit && !Alive(corner))
             continue;
 
         float radius = 0.0f;
@@ -415,13 +417,17 @@ Position Naxx40Horsemen::Safe() const
                 if (effect.IsEffect())
                     radius = std::max(radius, effect.CalcRadius());
 
-        spirits.emplace_back(spirit->GetPosition(), radius > 0.0f ? radius : 55.0f);
+        sources.emplace_back(spirit ? spirit->GetPosition() : Corner(corner), radius > 0.0f ? radius : 55.0f);
+        spirits = spirits || spirit;
     }
 
-    auto const clear = [&spirits](Position const& pos)
+    if (!spirits)
+        return middle;
+
+    auto const clear = [&sources](Position const& pos)
     {
         float least = 100.0f;
-        for (auto const& [from, radius] : spirits)
+        for (auto const& [from, radius] : sources)
             least = std::min(least, pos.GetExactDist2d(from) - radius);
 
         return least;
@@ -431,7 +437,7 @@ Position Naxx40Horsemen::Safe() const
     constexpr float MARGIN = 3.0f;
     Position best = middle;
     float bestClear = clear(middle);
-    for (float distance = 3.0f; distance <= 12.0f && bestClear < MARGIN; distance += 3.0f)
+    for (float distance = 3.0f; distance <= 15.0f && bestClear < MARGIN; distance += 3.0f)
     {
         for (uint8 step = 0; step < 8; ++step)
         {
