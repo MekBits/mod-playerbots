@@ -148,6 +148,8 @@ bool ThaddiusMovePolarityAction::Execute(Event /*event*/)
     {
         idx = 2;
     }
-    idx = idx * 2 + PlayerbotAI::IsRanged(bot);
+    // Naxxramas 40: a charge hits 5 s after the shift for 2,000 per opposite player within 13 yd. The ranged spots
+    // are a 5 s run apart, so ranged bots stand with the melee of their side, 16 yd from the other one.
+    idx = idx * 2 + (PlayerbotAI::IsRanged(bot) && !(IsNaxx40(bot) && idx < 2));
     return MoveTo(bot->GetMapId(), position[idx].first, position[idx].second, bot->GetPositionZ(), false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
 }
