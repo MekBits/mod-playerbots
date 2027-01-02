@@ -23,29 +23,20 @@ class RunOutStrategyContext : public NamedObjectContext<Strategy>
 public:
     RunOutStrategyContext() : NamedObjectContext<Strategy>(false, false)
     {
-        creators["vanilla-runout"] = &RunOutStrategyContext::vanilla_runout;
+        Register<VanillaDungeonRunOutStrategy>("vanilla-runout");
     }
-
-private:
-    static Strategy* vanilla_runout(PlayerbotAI* botAI) { return new VanillaDungeonRunOutStrategy(botAI); }
 };
 
 class RunOutActionContext : public NamedObjectContext<Action>
 {
 public:
-    RunOutActionContext() { creators["run out of attack"] = &RunOutActionContext::run_out_of_attack; }
-
-private:
-    static Action* run_out_of_attack(PlayerbotAI* botAI) { return new RunOutOfAttackAction(botAI); }
+    RunOutActionContext() { Register<RunOutOfAttackAction>("run out of attack"); }
 };
 
 class RunOutTriggerContext : public NamedObjectContext<Trigger>
 {
 public:
-    RunOutTriggerContext() { creators["run out attack"] = &RunOutTriggerContext::run_out_attack; }
-
-private:
-    static Trigger* run_out_attack(PlayerbotAI* botAI) { return new RunOutAttackTrigger(botAI); }
+    RunOutTriggerContext() { Register<RunOutAttackTrigger>("run out attack"); }
 };
 
 // Not "attackers" or "current target": both drop Doan while he stands in his bubble.
@@ -97,10 +88,7 @@ private:
 class RunOutValueContext : public NamedObjectContext<UntypedValue>
 {
 public:
-    RunOutValueContext() { creators["run out caster"] = &RunOutValueContext::run_out_caster; }
-
-private:
-    static UntypedValue* run_out_caster(PlayerbotAI* botAI) { return new RunOutCasterValue(botAI); }
+    RunOutValueContext() { Register<RunOutCasterValue>("run out caster"); }
 };
 
 #endif

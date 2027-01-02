@@ -21,6 +21,10 @@ static const std::unordered_set<std::string> noReplyMsgs = {
     "flee",
     "reset",
     "reset ai",
+    "silent",
+    "silent on",
+    "silent off",
+    "silent ?",
     "ritual",
     "all ?",
     "talents",
@@ -147,7 +151,7 @@ bool SayAction::isUseful()
     if (!botAI->AllowActivity())
         return false;
 
-    if (botAI->HasStrategy("silent", BotState::BOT_STATE_NON_COMBAT))
+    if (botAI->IsSilenced())
         return false;
 
     time_t lastSaid = AI_VALUE2(time_t, "last said", qualifier);

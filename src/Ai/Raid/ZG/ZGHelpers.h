@@ -16,8 +16,6 @@ class Unit;
 
 namespace ZulGurubHelpers
 {
-constexpr uint32 ZG_MAP_ID = 309;
-
 // Boss ids from zulgurub.h.
 enum class ZulGurubBosses : uint32
 {

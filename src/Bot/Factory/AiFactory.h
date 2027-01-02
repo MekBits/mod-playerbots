@@ -31,11 +31,11 @@ public:
     static void AddDefaultCombatStrategies(Player* player, PlayerbotAI* const facade, Engine* engine);
     static void AddDefaultReactionStrategies(Player* player, PlayerbotAI* const facade, ReactionEngine* reactionEngine);
 
-    static bool IsCatWithoutCatForm(Player* player);
     static uint8 GetPlayerSpecTab(Player* player);
     static std::map<uint8, uint32> GetPlayerSpecTabs(Player* player);
     static BotRoles GetPlayerRoles(Player* player);
     static std::string GetPlayerSpecName(Player* player);
+    static bool IsCatWithoutCatForm(Player* player);
     static bool FollowsMasterInBattleground(Player* player, PlayerbotAI* const facade);
 };
 

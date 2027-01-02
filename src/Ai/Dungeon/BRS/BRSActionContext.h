@@ -15,11 +15,8 @@ class VanillaDungeonBlackrockSpireActionContext : public NamedObjectContext<Acti
 public:
     VanillaDungeonBlackrockSpireActionContext()
     {
-        creators["drakkisath hold"] = &VanillaDungeonBlackrockSpireActionContext::drakkisath_hold;
+        Register<BlackrockSpireDrakkisathHoldAction>("drakkisath hold");
     }
-
-private:
-    static Action* drakkisath_hold(PlayerbotAI* botAI) { return new BlackrockSpireDrakkisathHoldAction(botAI); }
 };
 
 #endif

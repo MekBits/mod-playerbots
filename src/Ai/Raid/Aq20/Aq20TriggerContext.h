@@ -15,21 +15,13 @@ class RaidAq20TriggerContext : public NamedObjectContext<Trigger>
 public:
     RaidAq20TriggerContext()
     {
-        creators["aq20 move to crystal"] = &RaidAq20TriggerContext::move_to_crystal;
-        creators["ossirian pet stance"] = &RaidAq20TriggerContext::ossirian_pet_stance;
-        creators["ossirian attack hold"] = &RaidAq20TriggerContext::ossirian_attack_hold;
-        creators["kurinnaxx sand trap"] = &RaidAq20TriggerContext::kurinnaxx_sand_trap;
-        creators["ayamiss larva"] = &RaidAq20TriggerContext::ayamiss_larva;
-        creators["moam arcane eruption"] = &RaidAq20TriggerContext::moam_arcane_eruption;
+        Register<Aq20MoveToCrystalTrigger>("aq20 move to crystal");
+        Register<OssirianPetStanceTrigger>("ossirian pet stance");
+        Register<OssirianAttackHoldTrigger>("ossirian attack hold");
+        Register<KurinnaxxSandTrapTrigger>("kurinnaxx sand trap");
+        Register<AyamissLarvaTrigger>("ayamiss larva");
+        Register<MoamArcaneEruptionTrigger>("moam arcane eruption");
     }
-
-private:
-    static Trigger* move_to_crystal(PlayerbotAI* botAI) { return new Aq20MoveToCrystalTrigger(botAI); }
-    static Trigger* ossirian_pet_stance(PlayerbotAI* botAI) { return new OssirianPetStanceTrigger(botAI); }
-    static Trigger* ossirian_attack_hold(PlayerbotAI* botAI) { return new OssirianAttackHoldTrigger(botAI); }
-    static Trigger* kurinnaxx_sand_trap(PlayerbotAI* botAI) { return new KurinnaxxSandTrapTrigger(botAI); }
-    static Trigger* ayamiss_larva(PlayerbotAI* botAI) { return new AyamissLarvaTrigger(botAI); }
-    static Trigger* moam_arcane_eruption(PlayerbotAI* botAI) { return new MoamArcaneEruptionTrigger(botAI); }
 };
 
 #endif

@@ -64,6 +64,7 @@ void ChatCommandHandlerStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
     triggers.push_back(new TriggerNode("disperse", { NextAction("disperse set", relevance) }));
     triggers.push_back(new TriggerNode("qi", { NextAction("query item usage", relevance) }));
     triggers.push_back(new TriggerNode("focus heal", { NextAction("focus heal targets", relevance) }));
+    triggers.push_back(new TriggerNode("ritual of souls", { NextAction("ritual of souls command", relevance) }));
 }
 
 void ChatCommandHandlerStrategy::InitReactionTriggers(std::vector<TriggerNode*>& triggers)
@@ -122,6 +123,7 @@ ChatCommandHandlerStrategy::ChatCommandHandlerStrategy(PlayerbotAI* botAI) : Pas
     supported.push_back("ritual");
     supported.push_back("who");
     supported.push_back("formation");
+    supported.push_back("silent");
     supported.push_back("cancel tree form");
     supported.push_back("cancel travel form");
     supported.push_back("cancel bear form");

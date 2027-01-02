@@ -12,6 +12,7 @@
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "SpellAuras.h"
+#include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "Unit.h"
 #include "Value.h"
@@ -206,7 +207,7 @@ namespace ai::buff
     bool TryAnnounceMissingBuffReagents(
         PlayerbotAI* botAI, std::string const& baseName, std::string const& groupName)
     {
-        if (!sPlayerbotAIConfig.TellWhenMissingBuffReagents)
+        if (!sPlayerbotAIConfig.TellWhenMissingBuffReagents || botAI->IsSilenced())
             return false;
 
         Player* bot = botAI->GetBot();
