@@ -35,7 +35,7 @@ enum Corners : uint8
 };
 
 // mod-individual-progression's instance data ids (its naxxramas.h) and marks
-constexpr uint32 DATA_MOGRAINE = 106, DATA_ZELIEK = 107, DATA_BLAUMEUX = 108, DATA_THANE = 109;
+constexpr uint32 DATA_MOGRAINE = 107, DATA_ZELIEK = 108, DATA_BLAUMEUX = 109, DATA_THANE = 110;
 constexpr std::array<uint32, Naxx40Horsemen::CORNERS> DATA_HORSEMEN = {DATA_THANE, DATA_MOGRAINE, DATA_BLAUMEUX,
                                                                        DATA_ZELIEK};
 constexpr std::array<uint32, Naxx40Horsemen::CORNERS> MARKS = {28832, 28834, 28833, 28835};
