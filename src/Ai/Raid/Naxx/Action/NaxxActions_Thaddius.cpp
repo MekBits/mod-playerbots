@@ -17,8 +17,9 @@ bool ThaddiusAttackNearestPetAction::isUseful()
     if (!helper.IsPhasePet())
         return false;
 
-    Unit* target = helper.GetNearestPet();
-    if (!target || !bot->IsWithinDistInMap(target, 50.0f))
+    // In Naxxramas 40 a bot may have to cross the room to its own pet.
+    Unit* target = helper.GetPet();
+    if (!target || !bot->IsWithinDistInMap(target, IsNaxx40(bot) ? 150.0f : 50.0f))
         return false;
 
     return true;
@@ -26,7 +27,7 @@ bool ThaddiusAttackNearestPetAction::isUseful()
 
 bool ThaddiusAttackNearestPetAction::Execute(Event /*event*/)
 {
-    Unit* target = helper.GetNearestPet();
+    Unit* target = helper.GetPet();
     if (!target || !bot->IsWithinLOSInMap(target))
         return MoveTo(target, 0, MovementPriority::MOVEMENT_COMBAT);
 
@@ -44,6 +45,15 @@ bool ThaddiusAttackNearestPetAction::Execute(Event /*event*/)
         return MoveTo(533, posForRanged.first, posForRanged.second, helper.tankPosZ, false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
     }
     return false;
+}
+
+bool ThaddiusTakePlatformAction::Execute(Event /*event*/)
+{
+    Position spot;
+    if (!helper.GetWaitingSpot(spot) || bot->GetExactDist2d(&spot) <= 4.0f)
+        return false;
+
+    return MoveTo(NAXX_MAP_ID, spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ());
 }
 
 bool ThaddiusMoveToPlatformAction::isUseful() { return true; }

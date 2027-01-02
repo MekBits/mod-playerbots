@@ -25,6 +25,7 @@ public:
 
         creators["thaddius phase pet"] = &RaidNaxxTriggerContext::thaddius_phase_pet;
         creators["thaddius phase pet lose aggro"] = &RaidNaxxTriggerContext::thaddius_phase_pet_lose_aggro;
+        creators["thaddius take platform"] = &RaidNaxxTriggerContext::thaddius_take_platform;
         creators["thaddius phase transition"] = &RaidNaxxTriggerContext::thaddius_phase_transition;
         creators["thaddius phase thaddius"] = &RaidNaxxTriggerContext::thaddius_phase_thaddius;
 
@@ -63,6 +64,7 @@ private:
 
     static Trigger* thaddius_phase_pet(PlayerbotAI* botAI) { return new ThaddiusPhasePetTrigger(botAI); }
     static Trigger* thaddius_phase_pet_lose_aggro(PlayerbotAI* botAI) { return new ThaddiusPhasePetLoseAggroTrigger(botAI); }
+    static Trigger* thaddius_take_platform(PlayerbotAI* botAI) { return new ThaddiusTakePlatformTrigger(botAI); }
     static Trigger* thaddius_phase_transition(PlayerbotAI* botAI) { return new ThaddiusPhaseTransitionTrigger(botAI); }
     static Trigger* thaddius_phase_thaddius(PlayerbotAI* botAI) { return new ThaddiusPhaseThaddiusTrigger(botAI); }
     static Trigger* razuvious_tank(PlayerbotAI* botAI) { return new RazuviousTankTrigger(botAI); }

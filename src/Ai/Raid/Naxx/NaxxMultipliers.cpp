@@ -132,6 +132,11 @@ float LoathebGenericMultiplier::GetValue(Action* action)
 
 float ThaddiusGenericMultiplier::GetValue(Action* action)
 {
+    // Naxxramas 40, before the pull: a bot that waits on the other platform does not follow the player back.
+    Position spot;
+    if (dynamic_cast<FollowAction*>(action) && helper.GetWaitingSpot(spot))
+        return 0.0f;
+
     if (!helper.UpdateBossAI())
         return 1.0f;
 
@@ -142,6 +147,14 @@ float ThaddiusGenericMultiplier::GetValue(Action* action)
         (dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<TankAssistAction*>(action) ||
          dynamic_cast<CastDebuffSpellOnAttackerAction*>(action) ||
          dynamic_cast<ReachPartyMemberToHealAction*>(action) || dynamic_cast<BuffOnMainTankAction*>(action)))
+    {
+        return 0.0f;
+    }
+    if (helper.IsPhasePet() &&
+        (dynamic_cast<CastTauntAction*>(action) || dynamic_cast<CastDarkCommandAction*>(action) ||
+         dynamic_cast<CastHandOfReckoningAction*>(action) || dynamic_cast<CastGrowlAction*>(action) ||
+         dynamic_cast<CastDeathGripAction*>(action) || dynamic_cast<CastRighteousDefenseAction*>(action)) &&
+        helper.IsPetHeld(AI_VALUE(Unit*, "current target")))
     {
         return 0.0f;
     }

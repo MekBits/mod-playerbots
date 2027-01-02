@@ -237,6 +237,12 @@ bool ThaddiusPhasePetTrigger::IsActive()
     return helper.IsPhasePet();
 }
 
+bool ThaddiusTakePlatformTrigger::IsActive()
+{
+    Position spot;
+    return helper.GetWaitingSpot(spot);
+}
+
 bool ThaddiusPhaseTransitionTrigger::IsActive()
 {
     if (!helper.UpdateBossAI())

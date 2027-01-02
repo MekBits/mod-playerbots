@@ -79,6 +79,10 @@ void RaidNaxxStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     //));
 
     // Thaddius
+    triggers.push_back(new TriggerNode("thaddius take platform",
+        { NextAction("thaddius take platform", ACTION_RAID + 1) }
+    ));
+
     triggers.push_back(new TriggerNode("thaddius phase pet",
         { NextAction("thaddius attack nearest pet", ACTION_RAID + 1) }
     ));

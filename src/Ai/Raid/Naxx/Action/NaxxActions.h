@@ -109,6 +109,16 @@ private:
 //     virtual bool isUseful();
 // };
 
+class ThaddiusTakePlatformAction : public MovementAction
+{
+public:
+    ThaddiusTakePlatformAction(PlayerbotAI* botAI) : MovementAction(botAI, "thaddius take platform"), helper(botAI) {}
+    bool Execute(Event event) override;
+
+private:
+    ThaddiusBossHelper helper;
+};
+
 class ThaddiusMoveToPlatformAction : public MovementAction
 {
 public:

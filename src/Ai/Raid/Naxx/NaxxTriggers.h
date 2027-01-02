@@ -177,6 +177,16 @@ public:
     }
 };
 
+class ThaddiusTakePlatformTrigger : public Trigger
+{
+public:
+    ThaddiusTakePlatformTrigger(PlayerbotAI* botAI) : Trigger(botAI, "thaddius take platform"), helper(botAI) {}
+    bool IsActive() override;
+
+private:
+    ThaddiusBossHelper helper;
+};
+
 class ThaddiusPhaseTransitionTrigger : public Trigger
 {
 public:

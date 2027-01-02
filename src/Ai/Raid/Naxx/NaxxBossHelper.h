@@ -9,9 +9,11 @@
 
 #include "AiObject.h"
 #include "EventMap.h"
+#include "Group.h"
 #include "Log.h"
 #include "NamedObjectContext.h"
 #include "NaxxSpellIds.h"
+#include "ObjectAccessor.h"
 #include "ObjectGuid.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
@@ -21,6 +23,7 @@
 #include "Spell.h"
 #include "Timer.h"
 #include <array>
+#include <cmath>
 #include <string>
 
 class Aura;
@@ -654,22 +657,132 @@ public:
 
         return unit;
     }
+    // The pet this bot fights. In Naxxramas 40 the bots of each role take turns on the two platforms: they would
+    // otherwise all go to the same one, and the pet left alone follows the raid off its platform, so its coil shocks
+    // the raid.
+    Unit* GetPet()
+    {
+        if (!IsNaxx40(bot))
+            return GetNearestPet();
+
+        // Magnetic Pull throws each tank to the other pet, which then holds on to it.
+        if (PlayerbotAI::IsTank(bot))
+        {
+            for (Unit* pet : {feugen, stalagg})
+            {
+                Creature* creature = pet ? pet->ToCreature() : nullptr;
+                if (creature && IsPetActive(pet) && pet->GetVictim() == bot &&
+                    bot->GetExactDist2d(&creature->GetHomePosition()) < PLATFORM_RADIUS)
+                    return pet;
+            }
+        }
+
+        Unit* pet = IsFeugenSide() ? feugen : stalagg;
+        return IsPetActive(pet) ? pet : nullptr;
+    }
+    // Naxxramas 40: a tank has this pet on its platform. Another tank that taunted it away would send the holder,
+    // which Magnetic Pull may just have thrown here, back across the room.
+    bool IsPetHeld(Unit* pet) const
+    {
+        Creature* creature = pet ? pet->ToCreature() : nullptr;
+        Player* holder = creature && pet->GetVictim() ? pet->GetVictim()->ToPlayer() : nullptr;
+        return holder && IsNaxx40(bot) && PlayerbotAI::IsTank(holder) &&
+               holder->GetExactDist2d(&creature->GetHomePosition()) < PLATFORM_RADIUS;
+    }
+    // Naxxramas 40, before the pull: the spot on the other platform this bot waits at, once the player it follows
+    // stands at one of them. The bots of the player's own side stay with the player.
+    bool GetWaitingSpot(Position& spot)
+    {
+        if (bot->IsInCombat() || !bot->IsAlive() || !IsNaxx40(bot) || bot->GetExactDist2d(&ROOM) > 150.0f)
+            return false;
+
+        Player* lead = botAI->GetMaster();
+        if (!lead || lead == bot || lead->GetMap() != bot->GetMap())
+            return false;
+
+        bool const leadAtFeugen = IsAtPlatform(lead, FEUGEN_HOME);
+        if (!leadAtFeugen && !IsAtPlatform(lead, STALAGG_HOME))
+            return false;
+
+        if (IsFeugenSide() == leadAtFeugen || !PetsWait())
+            return false;
+
+        spot = leadAtFeugen ? STALAGG_WAIT : FEUGEN_WAIT;
+        return true;
+    }
     std::pair<float, float> PetPhaseGetPosForTank()
     {
-        if (GetNearestPet() == feugen)
+        if (GetPet() == feugen)
             return tankPosFeugen;
 
         return tankPosStalagg;
     }
     std::pair<float, float> PetPhaseGetPosForRanged()
     {
-        if (GetNearestPet() == feugen)
+        if (GetPet() == feugen)
             return rangedPosFeugen;
 
         return rangedPosStalagg;
     }
 
 protected:
+    // Every bot numbers the group's bots alike, by the member list. A dead bot keeps its number.
+    bool IsFeugenSide() const
+    {
+        Group* group = bot->GetGroup();
+        if (!group)
+            return true;
+
+        auto role = [](Player* player)
+        { return PlayerbotAI::IsTank(player) ? 0 : PlayerbotAI::IsHeal(player) ? 1 : 2; };
+
+        int const own = role(bot);
+        uint32 index = 0;
+        for (Group::MemberSlot const& slot : group->GetMemberSlots())
+        {
+            if (slot.guid == bot->GetGUID())
+                break;
+
+            Player* member = ObjectAccessor::FindConnectedPlayer(slot.guid);
+            if (member && GET_PLAYERBOT_AI(member) && role(member) == own)
+                ++index;
+        }
+
+        return index % 2 == 0;
+    }
+    static bool IsAtPlatform(Player* player, Position const& home)
+    {
+        return player->GetExactDist2d(&home) < 50.0f && std::abs(player->GetPositionZ() - home.GetPositionZ()) < 8.0f;
+    }
+    // Both pets stand on their platforms, out of combat. The grid search is repeated once a second at most.
+    bool PetsWait()
+    {
+        uint32 const now = getMSTime();
+        if (_petsSearchedMs && getMSTimeDiff(_petsSearchedMs, now) < 1000)
+            return _petsWait;
+
+        _petsSearchedMs = now;
+        _petsWait = true;
+        for (uint32 entry : {NPC_FEUGEN_40, NPC_STALAGG_40})
+        {
+            Creature* pet = bot->FindNearestCreature(entry, 250.0f);
+            if (!pet || pet->IsInCombat())
+                _petsWait = false;
+        }
+
+        return _petsWait;
+    }
+
+    // mod-individual-progression's 40-player creatures, and where its script summons them
+    static constexpr uint32 NPC_STALAGG_40 = 351001, NPC_FEUGEN_40 = 351002;
+    static inline Position const STALAGG_HOME = {3450.45f, -2931.42f, 312.09f};
+    static inline Position const FEUGEN_HOME = {3508.14f, -2988.65f, 312.09f};
+    // 31 yd from the pet, outside its aggro range. The room mirrors in the line through Thaddius.
+    static inline Position const STALAGG_WAIT = {3427.56f, -2952.56f, 311.3f};
+    static inline Position const FEUGEN_WAIT = {3487.0f, -3012.0f, 311.3f};
+    static inline Position const ROOM = {3479.3f, -2960.0f, 312.09f};
+    static constexpr float PLATFORM_RADIUS = 30.0f;
+
     void Reset()
     {
         _unit = nullptr;
@@ -682,6 +795,8 @@ protected:
     ObjectGuid _unitGuid;
     Unit* feugen = nullptr;
     Unit* stalagg = nullptr;
+    uint32 _petsSearchedMs = 0;
+    bool _petsWait = false;
 };
 
 #endif
