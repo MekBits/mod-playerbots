@@ -20,6 +20,8 @@ inline constexpr float EXTRA_YD = 1.0f;     // margin around the range, only for
 inline constexpr float STEP_YD = 1.0f;      // distance between the samples of a route
 inline constexpr float MIN_WALK_YD = 1.5f;  // a route cut shorter than this is not walked
 inline constexpr float NEAR_FACTOR = 2.0f;  // a pack is near when its range is within this times the target's distance
+inline constexpr std::size_t RING_POINTS = 12;                // corners of the way round a pack
+inline constexpr float RING_MARGIN_YD = EXTRA_YD + 1.0f;      // the straight lines between them stay this far out
 
 struct Point
 {
@@ -98,6 +100,7 @@ struct Cut
     bool cut = false;    // a sample of the route is unsafe
     float safe = 0.0f;   // length of the route that may be walked
     float total = 0.0f;  // length of the whole route
+    std::size_t pack = 0;  // the index of the pack that cut it
 };
 
 // A route is worth walking when nothing is cut or at least MIN_WALK_YD is left.
@@ -134,6 +137,7 @@ Cut SafeLength(std::vector<Point> const& route, std::vector<Reach> const& packs,
                 {
                     result.cut = true;
                     result.safe = lastSafe;
+                    result.pack = pack;
                     return result;
                 }
             }
@@ -145,6 +149,64 @@ Cut SafeLength(std::vector<Point> const& route, std::vector<Reach> const& packs,
     }
 
     return result;
+}
+
+struct Circle
+{
+    Point center;
+    float radius = 0.0f;
+};
+
+// One circle round a pack and every pack whose range overlaps it, directly or through another.
+inline Circle Around(std::vector<Reach> const& packs, std::size_t first)
+{
+    std::vector<std::size_t> linked{first};
+    std::vector<bool> taken(packs.size(), false);
+    taken[first] = true;
+    for (std::size_t next = 0; next < linked.size(); ++next)
+    {
+        Reach const& from = packs[linked[next]];
+        for (std::size_t pack = 0; pack < packs.size(); ++pack)
+        {
+            float const reach = from.range + packs[pack].range;
+            if (!taken[pack] && DistSq(from.center, packs[pack].center) < reach * reach)
+            {
+                taken[pack] = true;
+                linked.push_back(pack);
+            }
+        }
+    }
+
+    Circle circle;
+    float const share = 1.0f / static_cast<float>(linked.size());
+    for (std::size_t pack : linked)
+    {
+        circle.center.x += packs[pack].center.x * share;
+        circle.center.y += packs[pack].center.y * share;
+        circle.center.z += packs[pack].center.z * share;
+    }
+
+    for (std::size_t pack : linked)
+        circle.radius = std::fmax(circle.radius, Dist(circle.center, packs[pack].center) + packs[pack].range);
+
+    return circle;
+}
+
+// The corners of the way round a circle, the first one nearest `from`. They stand so far out that the straight lines
+// between them keep the margin.
+inline std::vector<Point> Ring(Point const& centre, float radius, Point const& from, bool clockwise)
+{
+    float const step = 2.0f * 3.14159265f / static_cast<float>(RING_POINTS);
+    float const out = (radius + RING_MARGIN_YD) / std::cos(step / 2.0f);
+    float const start = std::atan2(from.y - centre.y, from.x - centre.x);
+    std::vector<Point> ring;
+    for (std::size_t i = 0; i < RING_POINTS; ++i)
+    {
+        float const angle = start + (clockwise ? -step : step) * static_cast<float>(i);
+        ring.push_back({centre.x + out * std::cos(angle), centre.y + out * std::sin(angle), centre.z});
+    }
+
+    return ring;
 }
 
 // The route a bot still has on a leg it walks: its position, then the points of the leg beyond the stretch nearest

@@ -6,6 +6,7 @@
 
 #include "LootObjectStack.h"
 
+#include "IdlePacks.h"
 #include "LootMgr.h"
 #include "Object.h"
 #include "ObjectAccessor.h"
@@ -534,6 +535,7 @@ LootObject LootObjectStack::GetNearest(float maxDistance)
 {
     availableLoot.shrink(time(nullptr) - 30);
 
+    PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
     LootObject nearest;
     float nearestDistance = std::numeric_limits<float>::max();
 
@@ -563,7 +565,8 @@ LootObject LootObjectStack::GetNearest(float maxDistance)
         }
 
         LootObject lootObject(bot, guid);
-        if (!lootObject.IsLootPossible(bot))
+        // Loot behind an idle pack is passed over, not deferred: it counts again once the way is free.
+        if (!lootObject.IsLootPossible(bot) || (botAI && IdlePacks::IsLootBlocked(botAI, worldObj)))
         {
             ++i;
             continue;

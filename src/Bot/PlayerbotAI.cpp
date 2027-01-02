@@ -21,6 +21,7 @@
 #include "GameObjectData.h"
 #include "GameTime.h"
 #include "GuildMgr.h"
+#include "IdlePacks.h"
 #include "LFGMgr.h"
 #include "LastMovementValue.h"
 #include "LastSpellCastValue.h"
@@ -321,6 +322,9 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
 
         inCombat = false;
     }
+
+    // Ahead of the returns below: a long cast or an action delay must not blind the pet guard.
+    IdlePacks::GuardPet(this);
 
     bool doMinimalReaction = minimal || !AllowActivity(REACT_ACTIVITY);
     if (UpdateAIReaction(elapsed, doMinimalReaction, !bot->IsInFlight()))
@@ -2016,6 +2020,7 @@ void PlayerbotAI::ApplyInstanceStrategies(uint32 mapId, bool tellMaster)
         engines[BOT_STATE_NON_COMBAT]->addStrategy("wait for tank");
     }
 
+    _instanceStrategy = strategyName;
     if (strategyName.empty())
     {
         SyncReactionInstanceStrategies();

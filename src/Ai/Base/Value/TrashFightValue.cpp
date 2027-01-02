@@ -12,6 +12,7 @@
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "ThreatManager.h"
+#include "WaitForTankRules.h"
 #include <algorithm>
 
 bool TrashFightValue::IsBoss(Unit const* unit)
@@ -48,7 +49,9 @@ TrashFight TrashFightValue::Read(PlayerbotAI* botAI, float memberRange)
         return result;
 
     float const sight = sPlayerbotAIConfig.SightDistance;
-    bool boss = EncounterHelpers::IsEncounterInProgress(bot, bot->GetMapId());
+    std::string const& strategy = botAI->GetInstanceStrategy();
+    bool boss = false;       // a boss is among the attackers ...
+    bool ownTactic = false;  // ... and the map's strategy handles one of them
 
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
@@ -69,13 +72,20 @@ TrashFight TrashFightValue::Read(PlayerbotAI* botAI, float memberRange)
 
             result.fight = true;
             result.mobInCombat = true;
-            boss = boss || IsBoss(attacker);
+            if (IsBoss(attacker))
+            {
+                boss = true;
+                ownTactic = ownTactic || WaitForTank::HasOwnTactic(strategy, attacker->GetEntry());
+            }
             if (std::find(result.mobs.begin(), result.mobs.end(), guid) == result.mobs.end())
                 result.mobs.push_back(guid);
         }
     }
 
     // The fight is read also while a clear runs, so a clear that stops mid-fight starts no new wait.
-    result.applies = !boss && !IsClearRunning(botAI->GetAiObjectContext());
+    bool const encounter = EncounterHelpers::IsEncounterInProgress(bot, bot->GetMapId());
+    bool const clear = IsClearRunning(botAI->GetAiObjectContext());
+    result.applies = !boss && !encounter && !clear;
+    result.waits = !clear && !ownTactic && !(encounter && !boss && WaitForTank::HasOwnTactic(strategy, 0));
     return result;
 }

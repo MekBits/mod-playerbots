@@ -15,13 +15,15 @@ class PlayerbotAI;
 class Unit;
 
 // The group's fight as the bot sees it (the wait reads it for the whole group). `applies` is false outside an
-// instance, without a group, while a dungeon clear runs and in a boss fight. `fight` is true while a group member
+// instance, without a group, while a dungeon clear runs and in a boss fight. `waits` is the same for the wait, but it
+// stays true in a fight with a boss that the map's strategy does not handle. `fight` is true while a group member
 // is in combat (the pack check reads it), and `mobs` are the creatures that have a threat entry on a group member.
 // `mobInCombat` is true when `mobs` is not empty: the wait's fight starts with it, not with a member's combat
 // flag. All are read in an instance with a group whether or not `applies`.
 struct TrashFight
 {
     bool applies = false;
+    bool waits = false;
     bool fight = false;
     bool mobInCombat = false;
     std::vector<ObjectGuid> mobs;
