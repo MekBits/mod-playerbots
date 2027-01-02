@@ -20,8 +20,6 @@
 #include "Playerbots.h"
 #include "ReachTargetActions.h"
 #include "RogueActions.h"
-#include "SpellInfo.h"
-#include "SpellMgr.h"
 #include "WarriorActions.h"
 
 namespace
@@ -39,8 +37,6 @@ constexpr uint32 DATA_MOGRAINE = 107, DATA_ZELIEK = 108, DATA_BLAUMEUX = 109, DA
 constexpr std::array<uint32, Naxx40Horsemen::CORNERS> DATA_HORSEMEN = {DATA_THANE, DATA_MOGRAINE, DATA_BLAUMEUX,
                                                                        DATA_ZELIEK};
 constexpr std::array<uint32, Naxx40Horsemen::CORNERS> MARKS = {28832, 28834, 28833, 28835};
-// The spirit that stays where a Horseman died and goes on casting his mark
-constexpr std::array<uint32, Naxx40Horsemen::CORNERS> SPIRITS = {16778, 16775, 16776, 16777};
 
 constexpr float ROOM_X = 2535.1f, ROOM_Y = -2968.7f;
 constexpr float SPAWN_X = 2518.0f, SPAWN_Y = -2950.0f;
@@ -131,24 +127,6 @@ bool Naxx40Horsemen::Update()
                 _bosses[corner] = boss->GetGUID();
                 _active = true;
             }
-        }
-    }
-
-    if (!_active)
-    {
-        for (ObjectGuid& spirit : _spirits)
-            spirit.Clear();
-    }
-    else if (getMSTimeDiff(_spiritsSearchedMs, now) >= 1000)
-    {
-        _spiritsSearchedMs = now;
-        for (uint8 corner = 0; corner < CORNERS; ++corner)
-        {
-            if (!_bosses[corner].IsEmpty() || !_spirits[corner].IsEmpty())
-                continue;
-
-            if (Creature* spirit = bot->FindNearestCreature(SPIRITS[corner], 200.0f))
-                _spirits[corner] = spirit->GetGUID();
         }
     }
 
@@ -395,59 +373,8 @@ Position Naxx40Horsemen::Corner(uint8 corner)
     return corners[corner];
 }
 
-// Out of reach of the marks cast from the corners
-Position Naxx40Horsemen::Middle() { return Position(2521.0f, -2948.0f, FLOOR_Z); }
-
-// A Horseman that died away from his corner leaves his spirit there, and its marks can reach the middle.
-Position Naxx40Horsemen::Safe() const
-{
-    Position const middle = Middle();
-    std::vector<std::pair<Position, float>> spirits;
-    for (uint8 corner = 0; corner < CORNERS; ++corner)
-    {
-        Unit* spirit = botAI->GetUnit(_spirits[corner]);
-        if (!spirit)
-            continue;
-
-        float radius = 0.0f;
-        if (SpellInfo const* mark = sSpellMgr->GetSpellInfo(MARKS[corner]))
-            for (SpellEffectInfo const& effect : mark->Effects)
-                if (effect.IsEffect())
-                    radius = std::max(radius, effect.CalcRadius());
-
-        spirits.emplace_back(spirit->GetPosition(), radius > 0.0f ? radius : 55.0f);
-    }
-
-    auto const clear = [&spirits](Position const& pos)
-    {
-        float least = 100.0f;
-        for (auto const& [from, radius] : spirits)
-            least = std::min(least, pos.GetExactDist2d(from) - radius);
-
-        return least;
-    };
-
-    // The living Horsemen's marks leave only a few yards around the middle free, so stay as near to it as will do.
-    constexpr float MARGIN = 3.0f;
-    Position best = middle;
-    float bestClear = clear(middle);
-    for (float distance = 3.0f; distance <= 12.0f && bestClear < MARGIN; distance += 3.0f)
-    {
-        for (uint8 step = 0; step < 8; ++step)
-        {
-            float const angle = step * static_cast<float>(M_PI) / 4.0f;
-            Position const spot(middle.GetPositionX() + distance * std::cos(angle),
-                                middle.GetPositionY() + distance * std::sin(angle), FLOOR_Z);
-            if (clear(spot) > bestClear)
-            {
-                best = spot;
-                bestClear = clear(spot);
-            }
-        }
-    }
-
-    return best;
-}
+// Out of reach of the marks cast from the corners, also by the spirit that stays where a Horseman died
+Position Naxx40Horsemen::Safe() { return Position(2521.0f, -2948.0f, FLOOR_Z); }
 
 // Meteor splits among those close to Thane's tank and can come before he is in his corner, so his raid goes with him.
 Position Naxx40Horsemen::Anchor(uint8 corner) const
@@ -498,7 +425,7 @@ Position Naxx40Horsemen::DpsPost(uint8 corner) const
     size_t const index = std::find(ranged.begin(), ranged.end(), bot) - ranged.begin();
     auto const [distance, degrees] = places[index % places.size()];
 
-    Position const safe = Middle();
+    Position const safe = Safe();
     float const angle =
         std::atan2(safe.GetPositionY() - tank.GetPositionY(), safe.GetPositionX() - tank.GetPositionX()) +
         degrees * static_cast<float>(M_PI) / 180.0f;
@@ -526,10 +453,10 @@ bool Naxx40HorsemenTankAction::Execute(Event /*event*/)
     int const corner = _helper.TankCorner();
     Unit* boss = corner < 0 ? nullptr : _helper.Boss(corner);
     if (!boss)
-        return Go(_helper.Safe());
+        return Go(Naxx40Horsemen::Safe());
 
     if (_helper.PlayerTank(corner))
-        return Go(_helper.Safe());
+        return Go(Naxx40Horsemen::Safe());
 
     Unit* victim = boss->GetVictim();
     if (_helper.Holder(corner) == bot)
@@ -537,7 +464,7 @@ bool Naxx40HorsemenTankAction::Execute(Event /*event*/)
 
     // The old holder keeps the Horseman in the corner until the next one has taken it. The marks halve the threat of
     // those near only, so it can come back to him on his way out; he brings it back and the holder taunts again.
-    return victim == bot ? ToCorner(corner) : Go(_helper.Safe());
+    return victim == bot ? ToCorner(corner) : Go(Naxx40Horsemen::Safe());
 }
 
 bool Naxx40HorsemenTankAction::Engage(Unit* boss)
@@ -668,7 +595,7 @@ bool Naxx40HorsemenPositionAction::Execute(Event /*event*/)
     {
         int const corner = _helper.HealerCorner(bot);
         if (corner < 0)
-            return Go(_helper.Safe());
+            return Go(Naxx40Horsemen::Safe());
 
         // A healer only leaves while another one stays with the tank.
         if (_helper.MaxStacks(bot) >= retreat)
@@ -679,7 +606,7 @@ bool Naxx40HorsemenPositionAction::Execute(Event /*event*/)
                 Player* other = ref->GetSource();
                 if (other && other != bot && other->IsAlive() && PlayerbotAI::IsHeal(other) &&
                     _helper.HealerCorner(other) == corner && _helper.MaxStacks(other) < retreat)
-                    return Go(_helper.Safe());
+                    return Go(Naxx40Horsemen::Safe());
             }
         }
 
@@ -688,7 +615,7 @@ bool Naxx40HorsemenPositionAction::Execute(Event /*event*/)
 
     int const corner = _helper.TargetCorner();
     if (corner < 0 || _helper.MaxStacks(bot) >= retreat || _helper.StaysOut())
-        return Go(_helper.Safe());
+        return Go(Naxx40Horsemen::Safe());
 
     // Melee follow the boss once it is in its corner.
     if (PlayerbotAI::IsRanged(bot) || !_helper.Placed(corner))
