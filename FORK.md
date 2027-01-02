@@ -47,7 +47,7 @@ only if it also happens there. Like the original, this module needs the
 | `summon` makes a tank forget its ordered target | The tank walked back to it after the summon | Not sent |
 | A bot that dies forgets your attack order | A revived bot went back to the target on its own and pulled it again | [#3188](https://github.com/mod-playerbots/mod-playerbots/pull/3188), merged after our base |
 | `set behind` and `tank face` keep the distance | Each step brought the bot closer to the enemy | [#3194](https://github.com/mod-playerbots/mod-playerbots/pull/3194), merged after our base |
-| `Playerbots.AggregateReplies` | With 1, the bots of a player join equal whispers into one system line ("39/39 bots: Following") with the names of the bots that did not give that answer. This covers the answers to a command in a group channel and the whispers that no command asked for ("Hello", the instance strategy line). A bot then reports an item that it equips or uses only when a player asked for it. Answers to a whispered command and the addon route (`#a`) do not change | Not sent |
+| `Playerbots.AggregateReplies` | With 1, the bots of a player join equal whispers into one system line ("39/39 bots: Following") with the names of the bots that did not give that answer. This covers the answers to a command in a group channel and the whispers that no command asked for ("Hello", the instance strategy line). A bot then reports an item that it equips or uses only when a player asked for it. Answers to a whispered command and the addon route (`#a`) do not change, except that a command whispered while the same bot's group round is still open (up to 3 s) can be joined into the line | Not sent |
 
 ### Gear and skills
 
