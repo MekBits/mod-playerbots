@@ -195,6 +195,13 @@ float SapphironGenericMultiplier::GetValue(Action* action)
     if (dynamic_cast<CastDeathGripAction*>(action) || dynamic_cast<CombatFormationMoveAction*>(action))
         return 0.0f;
 
+    // Naxxramas 40: in an air phase only its own handling moves the bot. Melee would gather under him, where an
+    // Icebolt hits all of them.
+    bool const moves = dynamic_cast<MovementAction*>(action) || dynamic_cast<CastReachTargetSpellAction*>(action) ||
+                       dynamic_cast<CastDisengageAction*>(action) || dynamic_cast<CastBlinkBackAction*>(action);
+    if (moves && !dynamic_cast<SapphironFlightPositionAction*>(action) && helper.IsPhaseFlight() && IsNaxx40(bot))
+        return 0.0f;
+
     return 1.0f;
 }
 

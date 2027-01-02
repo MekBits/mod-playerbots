@@ -4,6 +4,11 @@
  * or (at your option) any later version.
  */
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+#include "GameObject.h"
 #include "NaxxActions.h"
 #include "NaxxBossHelper.h"
 #include "NaxxSpellIds.h"
@@ -23,6 +28,9 @@ bool SapphironGroundPositionAction::Execute(Event /*event*/)
 
         return false;
     }
+    if (helper.IsInCleave())
+        return MoveToFlank();
+
     if (helper.JustLanded())
     {
         uint32 index = botAI->GetGroupSlotIndex(bot);
@@ -53,10 +61,32 @@ bool SapphironGroundPositionAction::Execute(Event /*event*/)
     return false;
 }
 
+// To his side, a little to the rear: out of the Cleave in front and short of the Tail Sweep behind.
+bool SapphironGroundPositionAction::MoveToFlank()
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "sapphiron");
+    if (!boss)
+        return false;
+
+    float const side = botAI->GetGroupSlotIndex(bot) % 2 ? 0.6f : -0.6f;
+    float const angle = boss->GetOrientation() + side * float(M_PI);
+    float const distance = boss->GetCombatReach();
+    return MoveTo(NAXX_MAP_ID, boss->GetPositionX() + cos(angle) * distance, boss->GetPositionY() + sin(angle) * distance,
+                  helper.GENERIC_HEIGHT, false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
+}
+
 bool SapphironFlightPositionAction::Execute(Event /*event*/)
 {
     if (!helper.UpdateBossAI())
         return false;
+
+    if (IsNaxx40(bot))
+    {
+        if (GameObject* block = helper.GetCoverBlock())
+            return MoveBehindIceBlock(block);
+
+        return MoveToSpreadSpot();
+    }
 
     if (helper.WaitForExplosion())
         return MoveToNearestIcebolt();
@@ -66,6 +96,49 @@ bool SapphironFlightPositionAction::Execute(Event /*event*/)
         if (helper.FindPosToAvoidChill(dest))
             return MoveTo(NAXX_MAP_ID, dest[0], dest[1], dest[2], false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
     }
+    return false;
+}
+
+bool SapphironFlightPositionAction::MoveBehindIceBlock(GameObject* block)
+{
+    Unit* boss = AI_VALUE2(Unit*, "find target", "sapphiron");
+    if (!boss)
+        return false;
+
+    // The breath spares who stands within 2 yd of the line from him through the block, at most 10 yd behind it.
+    float const angle = boss->GetAngle(block);
+    float const x = block->GetPositionX() + cos(angle) * 3.0f;
+    float const y = block->GetPositionY() + sin(angle) * 3.0f;
+    if (bot->GetExactDist2d(x, y) <= 0.5f)
+        return false;
+
+    return MoveTo(NAXX_MAP_ID, x, y, helper.GENERIC_HEIGHT, false, false, false, true, MovementPriority::MOVEMENT_FORCED);
+}
+
+// One spot for every member of the raid, each more than 10 yd from the next.
+bool SapphironFlightPositionAction::MoveToSpreadSpot()
+{
+    static constexpr std::array<std::pair<float, uint32>, 3> RINGS = {{{12.0f, 7}, {23.5f, 14}, {35.0f, 20}}};
+
+    uint32 slot = uint32(std::max(botAI->GetGroupSlotIndex(bot), 0)) % 41;
+    for (auto const& [radius, spots] : RINGS)
+    {
+        if (slot >= spots)
+        {
+            slot -= spots;
+            continue;
+        }
+
+        float const angle = 2.0f * float(M_PI) * slot / spots;
+        float const x = helper.center.first + cos(angle) * radius;
+        float const y = helper.center.second + sin(angle) * radius;
+        if (bot->GetExactDist2d(x, y) <= 1.0f)
+            return false;
+
+        return MoveTo(NAXX_MAP_ID, x, y, helper.GENERIC_HEIGHT, false, false, false, false,
+                      MovementPriority::MOVEMENT_COMBAT);
+    }
+
     return false;
 }
 

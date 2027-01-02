@@ -99,6 +99,7 @@ only if it also happens there. Like the original, this module needs the
 | Naxxramas 40: Razuvious, Gluth and Kel'Thuzad | The strategies did not know the 40-player difficulty of mod-individual-progression | Not sent |
 | Naxxramas 40: the Four Horsemen | One tank per corner with a relief, and one Horseman at a time; nobody harms a Horseman that is not theirs to fight, so none is taken at the pull | Not sent |
 | Naxxramas 40: Thaddius | Half of the bots wait on the other platform before the pull, and each side fights the pet of its platform. The whole raid fought on one platform, and the other pet's Tesla coil killed it | Not sent |
+| Naxxramas 40: Sapphiron | In an air phase the bots stand more than 10 yd apart until the last Icebolt and then hide behind the nearest ice block; on the ground, melee keep out of his Cleave. The raid stood beside the blocks and in one heap | Not sent |
 
 "Merged after our base" means that upstream has the change, but not in the version this branch
 starts from. The code of an open pull request can differ from the code here.

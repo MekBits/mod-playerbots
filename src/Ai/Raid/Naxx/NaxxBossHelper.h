@@ -9,6 +9,7 @@
 
 #include "AiObject.h"
 #include "EventMap.h"
+#include "GameObject.h"
 #include "Group.h"
 #include "Log.h"
 #include "NamedObjectContext.h"
@@ -24,6 +25,7 @@
 #include "Timer.h"
 #include <array>
 #include <cmath>
+#include <list>
 #include <string>
 
 class Aura;
@@ -273,6 +275,8 @@ public:
     const std::pair<float, float> mainTankPos = {3512.07f, -5274.06f};
     const std::pair<float, float> center = {3517.31f, -5253.74f};
     const float GENERIC_HEIGHT = 137.29f;
+    // mod-individual-progression's 40-player fight: three Icebolts in each air phase
+    static constexpr uint32 GO_ICE_BLOCK = 181247, SPELL_FROST_BREATH = 30101, ICEBOLTS = 3;
     SapphironBossHelper(PlayerbotAI* botAI) : AiObject(botAI) {}
     bool UpdateBossAI()
     {
@@ -300,6 +304,49 @@ public:
     }
     bool IsPhaseGround() { return _unit && !_unit->IsFlying(); }
     bool IsPhaseFlight() { return _unit && _unit->IsFlying(); }
+    // Naxxramas 40: the ice block to hide behind, once the last Icebolt is cast. An Icebolt also hits everybody
+    // within 10 yd of its target, so the raid stays spread until then. The block shelters even after the player in
+    // it died, when the Icebolt aura is gone: look for the block, not for the aura.
+    GameObject* GetCoverBlock()
+    {
+        if (!IsPhaseFlight() || !IsNaxx40(bot))
+            return nullptr;
+
+        std::list<GameObject*> blocks;
+        bot->GetGameObjectListWithEntryInGrid(blocks, GO_ICE_BLOCK, 200.0f);
+        uint32 const now = getMSTime();
+        if (blocks.empty())
+        {
+            _firstBlockMs = 0;
+            return nullptr;
+        }
+
+        // A helper is only asked in an air phase, so an old time is that of an earlier one.
+        if (!_firstBlockMs || getMSTimeDiff(_firstBlockMs, now) > 30000)
+            _firstBlockMs = now;
+
+        // A block appears when the next Icebolt is cast, the last one a second before the breath. With fewer
+        // targets there are fewer blocks; the breath then starts at most 4 s after the first block.
+        Spell* spell = _unit->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+        bool const breath = spell && spell->GetSpellInfo()->Id == SPELL_FROST_BREATH;
+        if (blocks.size() < ICEBOLTS && !breath && getMSTimeDiff(_firstBlockMs, now) < 4000)
+            return nullptr;
+
+        GameObject* nearest = nullptr;
+        for (GameObject* block : blocks)
+            if (!nearest || bot->GetExactDist2d(block) < bot->GetExactDist2d(nearest))
+                nearest = block;
+
+        return nearest;
+    }
+    // Naxxramas 40: his Cleave hits those beside the tank. True for a bot in front of him that he does not attack.
+    bool IsInCleave()
+    {
+        if (!IsPhaseGround() || !IsNaxx40(bot) || _unit->GetVictim() == bot)
+            return false;
+
+        return _unit->IsWithinMeleeRange(bot, 8.0f) && _unit->HasInArc(float(M_PI), bot);
+    }
     bool JustLanded()
     {
         if (!_last_land_ms)
@@ -391,6 +438,7 @@ private:
     ObjectGuid _unitGuid;
     bool _was_flying = false;
     uint32 _last_land_ms = 0;
+    uint32 _firstBlockMs = 0;
 };
 
 class GluthBossHelper : public AiObject

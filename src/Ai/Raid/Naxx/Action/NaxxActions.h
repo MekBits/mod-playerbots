@@ -195,6 +195,7 @@ public:
 
 protected:
     SapphironBossHelper helper;
+    bool MoveToFlank();
 };
 
 class SapphironFlightPositionAction : public MovementAction
@@ -205,6 +206,8 @@ public:
 
 protected:
     SapphironBossHelper helper;
+    bool MoveBehindIceBlock(GameObject* block);
+    bool MoveToSpreadSpot();
     bool MoveToNearestIcebolt();
 };
 
